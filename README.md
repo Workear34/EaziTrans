@@ -12,7 +12,7 @@
 
 https://workear34.github.io/EaziTrans/
 
-> 该在线版本由 `main` 分支自动部署，即 **Bootstrap 5.3.8** 版本。本文档的 Bootstrap 6 迁移内容位于 `bootstrap-v6` 分支，**尚未合并到 `main`**，因此线上暂时看不到迁移后的效果。
+> 该在线版本由 `main` 分支自动部署，即 **Bootstrap 5.3.9** 版本。本文档的 Bootstrap 6 迁移内容位于 `bootstrap-v6` 分支，**尚未合并到 `main`**，因此线上暂时看不到迁移后的效果。
 
 ## **声明：**
 
@@ -53,27 +53,27 @@ https://workear34.github.io/EaziTrans/
 
 ### 主要变化
 
-| 方面 | Bootstrap 5（`main`） | 本分支（Bootstrap 6） |
-| --- | --- | --- |
-| 依赖 | `bootstrap@^5.3.8` + `@popperjs/core` | `bootstrap@6.0.0-alpha.1` + `@floating-ui/dom` |
-| 模块格式 | ESM / UMD 并存，存在 `window.bootstrap` | 纯 ESM，无全局对象，组件按需导入 |
-| Sass 引入 | `@import "bootstrap/scss/bootstrap"` | `@use "bootstrap/scss/bootstrap" as bs` |
-| CSS 变量 | 带前缀，如 `--bs-border-color` | **去掉 `--bs-` 前缀**，写作 `--border-color` |
-| 响应式语法 | `col-md-6`、`navbar-expand-lg` | `md:col-6`、`lg:navbar-expand`（前缀 + 冒号） |
-| 断点取值 | lg = 992px、xxl = 1400px | lg = 1024px、`2xl` = 1536px |
-| 间距刻度 | 键 `3` = 1rem | 键 `5` = 1rem（整体后移） |
-| 模态框 | `.modal` + `.modal-dialog` + `.modal-content` | 原生 `<dialog class="dialog">`，外层包裹已删除 |
-| 侧边栏 | `.offcanvas` | 原生 `<dialog class="drawer">` |
-| 下拉菜单 | `.dropdown-menu` | `.menu` |
-| 导航栏折叠 | `.collapse` + `.navbar-collapse` | `<dialog class="drawer">` + `lg:navbar-expand` |
-| 标签页切换 | `data-bs-toggle="pill"` | `data-bs-toggle="tab"`（`pill` 已失效） |
-| 按钮 | `btn-primary`、`btn-outline-secondary` | `btn-solid theme-primary`、`btn-outline theme-secondary` |
-| 文字颜色 | `text-primary`、`text-muted` | `fg-primary`、`fg-secondary` |
-| 页面背景 | `bg-body-tertiary` | `bg-1` ~ `bg-4` |
-| 复选框 / 开关 | `.form-check` + `.form-check-input`、`.form-switch` | `.form-field` + `.check` / `.radio` / `.switch` |
-| 下拉框 | `<select class="form-select">` | `<select class="form-control">` |
-| 字号 | `.fs-1` ~ `.fs-6` | `.fs-xs` ~ `.fs-6xl` |
-| 按钮加载图标 | `.spinner-border-sm` | `.spinner-sm` |
+| 方面          | Bootstrap 5（`main`）                               | 本分支（Bootstrap 6）                                    |
+| ------------- | --------------------------------------------------- | -------------------------------------------------------- |
+| 依赖          | `bootstrap@^5.3.8` + `@popperjs/core`               | `bootstrap@6.0.0-alpha.1` + `@floating-ui/dom`           |
+| 模块格式      | ESM / UMD 并存，存在 `window.bootstrap`             | 纯 ESM，无全局对象，组件按需导入                         |
+| Sass 引入     | `@import "bootstrap/scss/bootstrap"`                | `@use "bootstrap/scss/bootstrap" as bs`                  |
+| CSS 变量      | 带前缀，如 `--bs-border-color`                      | **去掉 `--bs-` 前缀**，写作 `--border-color`             |
+| 响应式语法    | `col-md-6`、`navbar-expand-lg`                      | `md:col-6`、`lg:navbar-expand`（前缀 + 冒号）            |
+| 断点取值      | lg = 992px、xxl = 1400px                            | lg = 1024px、`2xl` = 1536px                              |
+| 间距刻度      | 键 `3` = 1rem                                       | 键 `5` = 1rem（整体后移）                                |
+| 模态框        | `.modal` + `.modal-dialog` + `.modal-content`       | 原生 `<dialog class="dialog">`，外层包裹已删除           |
+| 侧边栏        | `.offcanvas`                                        | 原生 `<dialog class="drawer">`                           |
+| 下拉菜单      | `.dropdown-menu`                                    | `.menu`                                                  |
+| 导航栏折叠    | `.collapse` + `.navbar-collapse`                    | `<dialog class="drawer">` + `lg:navbar-expand`           |
+| 标签页切换    | `data-bs-toggle="pill"`                             | `data-bs-toggle="tab"`（`pill` 已失效）                  |
+| 按钮          | `btn-primary`、`btn-outline-secondary`              | `btn-solid theme-primary`、`btn-outline theme-secondary` |
+| 文字颜色      | `text-primary`、`text-muted`                        | `fg-primary`、`fg-secondary`                             |
+| 页面背景      | `bg-body-tertiary`                                  | `bg-1` ~ `bg-4`                                          |
+| 复选框 / 开关 | `.form-check` + `.form-check-input`、`.form-switch` | `.form-field` + `.check` / `.radio` / `.switch`          |
+| 下拉框        | `<select class="form-select">`                      | `<select class="form-control">`                          |
+| 字号          | `.fs-1` ~ `.fs-6`                                   | `.fs-xs` ~ `.fs-6xl`                                     |
+| 按钮加载图标  | `.spinner-border-sm`                                | `.spinner-sm`                                            |
 
 ### 注意事项
 
@@ -135,11 +135,13 @@ npm ci
 - [ ] IndexDB 实现翻译历史记录
 
 - [x] File API 文档翻译
-  
+
 - [ ] 减少 AI 生成低质量代码比例
 
 - [ ] 重写语言选择界面为可搜索选择器
+
 - [ ] UI 库更新为 Bootstrap v6
+
 - [ ] API 格式改为提供商方案
 
 ## 许可协议
