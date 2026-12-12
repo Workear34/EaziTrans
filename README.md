@@ -51,7 +51,23 @@ https://workear34.github.io/EaziTrans/
 
 由于该版本目前仍是 **alpha**，上游随时可能调整 API，因此这次迁移**尚未合并到 `main`** —— `main` 上依然是 Bootstrap 5.3.8，可正常使用。本分支的定位是试验与评估。
 
-2026-12 已从 alpha.1 升级到 alpha.2：网格 gutter 改用原生 `gap`（`.g-*` 类名不变）、Dialog/Drawer 的滚动条补偿改由 Bootstrap JS 处理（已移除自定义 `scrollbar-gutter`）、`.btn-close` 默认改用 `--fg-body`（Toast 中已恢复 `currentcolor`）。浏览器最低要求提高到 Chrome/Edge 138、Firefox 147、Safari 26。
+2026-12 已从 alpha.1 升级到 alpha.2：网格 gutter 改用原生 `gap`（`.g-*` 类名不变）、Dialog/Drawer 的滚动条补偿改由 Bootstrap JS 处理（已移除自定义 `scrollbar-gutter`）、`.btn-close` 默认改用 `--fg-body`（Toast 中已恢复 `currentcolor`）。
+
+### 浏览器要求
+
+Bootstrap 6 大幅提高了最低浏览器版本，且**不提供降级、前缀或 polyfill**：
+
+| 平台 | 最低版本 |
+| --- | --- |
+| Chrome / Edge | 138 |
+| Firefox | 147 |
+| Safari（macOS） | 26 |
+| Safari（iOS / iPadOS） | 26 |
+| Android | Chrome 最近两个大版本 |
+
+v6 的样式依赖 `light-dark()`、`oklch()` / `color-mix()`、原生 CSS 嵌套、容器查询、`:has()` 和原生 `<dialog>` 等现代特性。低于上述版本的浏览器会出现样式错乱或功能不可用，最明显的是 `light-dark()` 提供的颜色无法解析。`main` 当前使用的 Bootstrap 5.3 支持范围宽得多。
+
+> **合并提示**：把本分支合并回 `main` 前，请确认目标用户中 Chrome/Edge < 138、Firefox < 147、Safari < 26 的占比；这些浏览器不在 Bootstrap 6 的支持范围内，页面会显示异常。
 
 ### 主要变化
 
