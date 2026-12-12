@@ -34,7 +34,7 @@ https://workear34.github.io/EaziTrans/
 ## 使用技术
 
 - AI Agent 辅助创作
-- Bootstrap 6（`6.0.0-alpha.1`，实验性）
+- Bootstrap 6（`6.0.0-alpha.2`，实验性）
 - Bootstrap Icons
 - Vite
 
@@ -47,15 +47,17 @@ https://workear34.github.io/EaziTrans/
 
 ## Bootstrap 6 迁移说明
 
-本分支（`bootstrap-v6`）已将界面框架从 Bootstrap 5.3 迁移到 **Bootstrap 6.0.0-alpha.1**。
+本分支（`bootstrap-v6`）已将界面框架从 Bootstrap 5.3 迁移到 **Bootstrap 6.0.0-alpha.2**。
 
 由于该版本目前仍是 **alpha**，上游随时可能调整 API，因此这次迁移**尚未合并到 `main`** —— `main` 上依然是 Bootstrap 5.3.8，可正常使用。本分支的定位是试验与评估。
+
+2026-12 已从 alpha.1 升级到 alpha.2：网格 gutter 改用原生 `gap`（`.g-*` 类名不变）、Dialog/Drawer 的滚动条补偿改由 Bootstrap JS 处理（已移除自定义 `scrollbar-gutter`）、`.btn-close` 默认改用 `--fg-body`（Toast 中已恢复 `currentcolor`）。浏览器最低要求提高到 Chrome/Edge 138、Firefox 147、Safari 26。
 
 ### 主要变化
 
 | 方面          | Bootstrap 5（`main`）                               | 本分支（Bootstrap 6）                                    |
 | ------------- | --------------------------------------------------- | -------------------------------------------------------- |
-| 依赖          | `bootstrap@^5.3.8` + `@popperjs/core`               | `bootstrap@6.0.0-alpha.1` + `@floating-ui/dom`           |
+| 依赖          | `bootstrap@^5.3.8` + `@popperjs/core`               | `bootstrap@6.0.0-alpha.2` + `@floating-ui/dom`           |
 | 模块格式      | ESM / UMD 并存，存在 `window.bootstrap`             | 纯 ESM，无全局对象，组件按需导入                         |
 | Sass 引入     | `@import "bootstrap/scss/bootstrap"`                | `@use "bootstrap/scss/bootstrap" as bs`                  |
 | CSS 变量      | 带前缀，如 `--bs-border-color`                      | **去掉 `--bs-` 前缀**，写作 `--border-color`             |
@@ -122,7 +124,7 @@ npm ci
   - 导航抽屉的位置与外观 —— v6 的 drawer 默认是带内缩与圆角的悬浮面板，与 v5 贴边的 offcanvas 观感不同（如需贴边可设 `--drawer-inset: 0`）
   - `.nav-pills` 在 v6 中改为分段控件样式，类名未变但外观有变化
   - Toast 布局 —— `.toast` 在 v6 中改为纵向 flex，已相应移除 `align-items-center`
-- Bootstrap 6 处于 alpha 阶段，升级到后续 alpha 版本可能再次引入破坏性变更。本分支已将版本号**固定**为 `6.0.0-alpha.1`（而非 `^6.0.0-alpha.1`），以避免 `npm install` 时被动升级。
+- Bootstrap 6 处于 alpha 阶段，升级到后续 alpha 版本可能再次引入破坏性变更。本分支已将版本号**固定**为 `6.0.0-alpha.2`（而非 `^6.0.0-alpha.2`），以避免 `npm install` 时被动升级。
 
 ## Todos
 

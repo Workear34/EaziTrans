@@ -52,7 +52,7 @@ settings.html        — 设置页 UI 布局
 - **双入口**：`index.html` → `src/js/main.js`（翻译页），`settings.html` → `src/js/settings-page.js`（设置页）。两页共用 `settings.js`、`ui.js` 与 `api/` 模块。
 - **模块化**：`main.js` 仅负责翻译页编排，具体逻辑委托给各模块。`api/index.js` 定义 `Provider` 基类（`buildRequest` + `async *stream` + `static endpointPath`），各适配器继承后注册到工厂。
 - **构建配置**：`vite.config.js` 通过 `define` 注入 `__APP_VERSION__`、`__GIT_COUNT__`、`__GIT_COMMIT__`、`__GIT_DATE__`（分别由 `git describe --tags --long`、`git rev-parse --short`、`git log -1 --format=%cs` 读取，git 不可用时自动降级），并通过 `rollupOptions.input` 配置多页构建（`index.html` + `settings.html`）；CI 的 checkout 需 `fetch-depth: 0` 才能取到 tag。
-- **依赖**：`bootstrap`（固定 `6.0.0-alpha.1`）、`bootstrap-icons`、`@floating-ui/dom`；Vite 处理 ESM 导入。Bootstrap 6 为纯 ESM，且不再需要 `@popperjs/core`（已由 `@floating-ui/dom` 取代）。
+- **依赖**：`bootstrap`（固定 `6.0.0-alpha.2`）、`bootstrap-icons`、`@floating-ui/dom`；Vite 处理 ESM 导入。Bootstrap 6 为纯 ESM，且不再需要 `@popperjs/core`（已由 `@floating-ui/dom` 取代）。
 
 ## 关键实现细节
 - **设置持久化**：`settings.js` 管理所有配置（API 地址、密钥、模型、System Prompt、User Prompt、主题、提供商），通过 `localStorage` 读写，新增 `provider` key。
@@ -76,6 +76,7 @@ settings.html        — 设置页 UI 布局
 - **按钮改为组合类**：`btn-primary` → `btn-solid theme-primary`，`btn-outline-secondary` → `btn-outline theme-secondary`（`.btn` 基类无需重复书写）。颜色工具类 `text-*` → `fg-*`，`bg-body-tertiary` → `bg-1`~`bg-4`。
 - **CSS 级联层**：Bootstrap 组件样式包裹在 `@layer` 中，`styles.scss` 中的自定义样式不在任何层内，天然优先，覆盖时无需提高选择器权重。
 - **按需导入组件**：`ui.js` 只导入用到的 `bootstrap/js/dist/*.js`（导入即完成该组件的数据 API 注册）。不要改回 `import * as bootstrap from 'bootstrap'`，那会把 Datepicker 等未用组件及其 `vanilla-calendar-pro` 依赖打进产物。
+- **alpha.2 起**：网格 gutter 使用原生 CSS `gap`，不要再给 `.row` 加负 margin 或给列加 padding 来模拟 gutter；Dialog/Drawer 的滚动条补偿由 Bootstrap JS 完成，不要恢复 `scrollbar-gutter: stable`；`.btn-close` 默认用 `--fg-body`，需要跟随周围文字颜色的自定义组件显式设置 `--btn-close-color: currentcolor`。
 
 ## 注意事项
 - **实验性项目**：代码注释与 README 均表明处于开发阶段，可能存在问题。
