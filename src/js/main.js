@@ -25,7 +25,7 @@ import './api/responses.js';
 function bindEvents() {
   document.getElementById('swapBtn').addEventListener('click', swapLanguages);
   document.getElementById('translateBtn').addEventListener('click', translate);
-  document.getElementById('copyBtn').addEventListener('click', copyResult);
+  document.getElementById('copyBtn').addEventListener('click', () => copyResult());
   document.getElementById('sourceText').addEventListener('input', () => {
     autoTranslate();
     updateTranslateBtnState();
