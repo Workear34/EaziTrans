@@ -59,6 +59,7 @@ export const DEFAULT_SETTINGS = {
 只输出译文本身，不要输出解释或原文。
 若上面的内容带有编号，译文必须保留完全相同的编号与顺序。`,
   autoTranslate: true,
+  autoCopy: false,
   fileChunkMode: 'auto',
   fileChunkChars: 1500,
   theme: 'auto'
@@ -105,6 +106,8 @@ export function loadSettings() {
       settings.fileChunkChars = clampFileChunkChars(value);
     } else if (key === 'autoTranslate') {
       settings.autoTranslate = value !== 'false';
+    } else if (key === 'autoCopy') {
+      settings.autoCopy = value !== 'false';
     } else {
       settings[key] = value;
     }

@@ -85,6 +85,7 @@ async function translate() {
   if (srcLang === tgtLang) {
     document.getElementById('targetText').value = srcText;
     refreshCharCount('targetText');
+    if (settings.autoCopy) copyResult();
     return;
   }
 
@@ -113,6 +114,7 @@ async function translate() {
       document.getElementById('targetText').value += chunk;
       refreshCharCount('targetText');
     }
+    if (settings.autoCopy) copyResult();
   } catch (e) {
     // 控制台输出错误
     console.error(e);
