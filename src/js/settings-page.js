@@ -3,7 +3,13 @@ import '../scss/styles.scss'
 
 import Range from 'bootstrap/js/dist/range.js'
 import { settings, loadSettings, saveSettings, resetSettings, DEFAULT_SETTINGS, clampFileChunkChars } from './settings.js';
-import { showToast, applyTheme, initThemeListener, Dialog } from './ui.js';
+import { showToast, setButtonLoading, applyTheme, initThemeListener, Dialog } from './ui.js';
+import { createProvider } from './api/index.js';
+
+// 导入提供商适配器（触发注册）
+import './api/openai.js';
+import './api/responses.js';
+import './api/claude.js';
 
 // 项目版本：v0.4.0-4（43e0cc1 · 2026-11-09）
 // 版本号取自最近的 tag，-N 为距该 tag 的提交数；git 信息缺失时自动省略
@@ -74,8 +80,82 @@ function collectAndSave() {
   showToast('设置已保存');
 }
 
+// 模型列表
+let availableModels = [];
+
+function renderModelList(filter = '') {
+  const query = filter.trim().toLowerCase();
+  const matches = availableModels.filter((model) => {
+    if (!query) return true;
+    return model.id.toLowerCase().includes(query) || model.name.toLowerCase().includes(query);
+  });
+
+  const list = document.getElementById('modelList');
+  const fragment = document.createDocumentFragment();
+  for (const model of matches) {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'list-group-item list-group-item-action';
+
+    const primary = document.createElement('span');
+    primary.className = 'd-block text-break';
+    primary.textContent = model.name;
+    item.appendChild(primary);
+
+    if (model.name !== model.id) {
+      const secondary = document.createElement('small');
+      secondary.className = 'd-block fg-secondary text-break';
+      secondary.textContent = model.id;
+      item.appendChild(secondary);
+    }
+
+    item.addEventListener('click', () => {
+      document.getElementById('model').value = model.id;
+      collectAndSave();
+      modelListDialog.hide();
+    });
+    fragment.appendChild(item);
+  }
+  list.replaceChildren(fragment);
+  document.getElementById('modelListEmpty').classList.toggle('d-none', matches.length > 0);
+  document.getElementById('modelListCount').textContent =
+    `共 ${availableModels.length} 个模型${query ? `，匹配 ${matches.length} 个` : ''}`;
+}
+
+async function fetchModelList() {
+  const apiUrl = document.getElementById('apiUrl').value.trim();
+  const apiKey = document.getElementById('apiKey').value.trim();
+  if (!apiUrl) return showToast('请先填写 API 地址');
+  try {
+    new URL(apiUrl);
+  } catch {
+    return showToast('API 地址格式不正确');
+  }
+  if (!apiKey) return showToast('请先填写 API 密钥');
+
+  const button = document.getElementById('fetchModelsBtn');
+  setButtonLoading(button);
+  try {
+    const provider = createProvider(document.getElementById('provider').value);
+    const models = await provider.listModels({ apiUrl, apiKey });
+    if (!models.length) return showToast('API 未返回可用模型');
+
+    availableModels = models;
+    document.getElementById('modelSearch').value = '';
+    renderModelList();
+    document.getElementById('modelList').scrollTop = 0;
+    modelListDialog.show();
+  } catch (e) {
+    console.error(e);
+    showToast(`获取模型列表失败：${e.message || e}`);
+  } finally {
+    setButtonLoading(button, false);
+  }
+}
+
 // 重置确认对话框
 const resetDialog = new Dialog(document.getElementById('resetDialog'));
+const modelListDialog = new Dialog(document.getElementById('modelListDialog'));
 const resetBtn = document.getElementById('resetSettingsBtn');
 const confirmResetBtn = document.getElementById('confirmResetBtn');
 
@@ -140,6 +220,10 @@ function bindEvents() {
       showToast('API 地址格式不正确');
     }
   });
+
+  // 从 API 获取模型列表并在对话框中展示
+  document.getElementById('fetchModelsBtn').addEventListener('click', fetchModelList);
+  document.getElementById('modelSearch').addEventListener('input', (e) => renderModelList(e.target.value));
 
   // 重置所有设置
   resetBtn.addEventListener('click', () => resetDialog.show());

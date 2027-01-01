@@ -117,3 +117,9 @@
     background-color: var(--primary-bg-subtle);
   }
 }
+
+// 模型选择对话框：模型数量较多时限制列表高度，避免撑满整页
+.model-list {
+  max-height: 50vh;
+  overflow-y: auto;
+}

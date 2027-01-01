@@ -90,9 +90,14 @@
             <div class="tab-pane" id="pills-model" role="tabpanel" aria-labelledby="pills-model-tab" tabindex="0">
                 <form>
                     <div class="mb-5">
-                        <label class="form-label">模型选择</label>
-                        <input class="form-control" type="text" id="model" placeholder="请输入模型名称">
-                        <div class="form-text">输入要使用的模型名称</div>
+                        <label class="form-label" for="model">模型选择</label>
+                        <div class="d-flex gap-3">
+                            <input class="form-control min-w-0" type="text" id="model" placeholder="请输入模型名称">
+                            <button class="btn-outline theme-secondary text-nowrap" type="button" id="fetchModelsBtn">
+                                <i class="bi bi-arrow-repeat"></i> 获取模型列表
+                            </button>
+                        </div>
+                        <div class="form-text">输入要使用的模型名称，或点击右侧按钮从 API 获取并选择</div>
                     </div>
 
                     <div class="mb-5">
@@ -230,11 +235,23 @@
                 </div>
             </div>
         </div>
-
-
-
-
     </div>
+
+    <!-- 模型列表选择对话框：v6 使用原生 <dialog> -->
+    <dialog class="dialog" id="modelListDialog" aria-labelledby="modelListDialogLabel">
+        <div class="dialog-header">
+            <h5 class="dialog-title" id="modelListDialogLabel">选择模型</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Close"></button>
+        </div>
+        <div class="dialog-body">
+            <input class="form-control" type="search" id="modelSearch" placeholder="搜索模型..."
+                aria-label="搜索模型" autocomplete="off">
+            <div class="form-text" id="modelListCount"></div>
+            <div class="list-group model-list mt-3" id="modelList"></div>
+            <div class="text-center fg-secondary py-5 d-none" id="modelListEmpty">没有匹配的模型</div>
+        </div>
+    </dialog>
+
 
 
 

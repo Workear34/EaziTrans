@@ -5,6 +5,12 @@ import { langMap } from '../settings.js';
 export class ResponsesProvider extends Provider {
   static endpointPath = '/responses';
 
+  getHeaders(config) {
+    return {
+      'Authorization': `Bearer ${config.apiKey}`
+    };
+  }
+
   buildRequest(text, srcLang, tgtLang, config) {
     const sourceLang = langMap[srcLang] || srcLang;
     const targetLang = langMap[tgtLang] || tgtLang;
@@ -31,7 +37,7 @@ export class ResponsesProvider extends Provider {
     return {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${config.apiKey}`,
+        ...this.getHeaders(config),
         'Content-Type': 'application/json'
       },
       body: JSON.stringify(body)
