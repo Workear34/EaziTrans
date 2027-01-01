@@ -39,6 +39,10 @@
                     type="button" role="tab" aria-controls="pills-api" aria-selected="true">翻译 API</button>
             </li>
             <li class="nav-item" role="presentation">
+                <button class="nav-link" id="pills-model-tab" data-bs-toggle="pill" data-bs-target="#pills-model"
+                    type="button" role="tab" aria-controls="pills-model" aria-selected="false">模型</button>
+            </li>
+            <li class="nav-item" role="presentation">
                 <button class="nav-link" id="pills-ui-control-tab" data-bs-toggle="pill" data-bs-target="#pills-ui-control"
                     type="button" role="tab" aria-controls="pills-ui-control" aria-selected="false">界面和交互</button>
             </li>
@@ -73,7 +77,11 @@
                         <div class="form-text">输入提供商提供给你的 API 密钥，<b>此选项为必填项；LocalStorage 存储并不安全，请务必保管好您的 API 密钥</b>
                         </div>
                     </div>
-
+                </form>
+            </div>
+            <div class="tab-pane fade" id="pills-model" role="tabpanel" aria-labelledby="pills-model-tab"
+                tabindex="0">
+                <form>
                     <div class="mb-3">
                         <label class="form-label">模型选择</label>
                         <input class="form-control" type="text" id="model" placeholder="请输入模型名称">
