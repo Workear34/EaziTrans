@@ -89,7 +89,9 @@ function resetForm() {
 
 function bindEvents() {
   // 防止表单内按 Enter 触发默认提交导致页面刷新
-  document.querySelector('form').addEventListener('submit', (e) => e.preventDefault());
+  document.querySelectorAll('form').forEach((form) => {
+    form.addEventListener('submit', (e) => e.preventDefault());
+  });
 
   // 所有输入/选择改动即自动保存
   const autoSaveFields = [
