@@ -3,6 +3,16 @@ import { langMap } from '../settings.js';
 
 export class ClaudeProvider extends Provider {
   static endpointPath = '/v1/messages';
+  static modelsPath = '/v1/models';
+  static modelsCursorParam = 'after_id';
+  static modelsPageLimit = 1000;
+
+  getHeaders(config) {
+    return {
+      'x-api-key': config.apiKey,
+      'anthropic-version': '2023-06-01'
+    };
+  }
 
   buildRequest(text, srcLang, tgtLang, config) {
     const sourceLang = langMap[srcLang] || srcLang;
@@ -30,8 +40,7 @@ export class ClaudeProvider extends Provider {
     return {
       method: 'POST',
       headers: {
-        'x-api-key': config.apiKey,
-        'anthropic-version': '2023-06-01',
+        ...this.getHeaders(config),
         'Content-Type': 'application/json'
       },
       body: JSON.stringify(body)
