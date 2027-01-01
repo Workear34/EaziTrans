@@ -21,6 +21,7 @@ function initSettingsForm() {
   document.getElementById('promptTemplate').value = settings.promptTemplate;
   document.getElementById('theme').value = settings.theme;
   document.getElementById('autoTranslate').checked = settings.autoTranslate;
+  document.getElementById('autoCopy').checked = settings.autoCopy;
   document.getElementById('fileChunkMode').value = settings.fileChunkMode;
   document.getElementById('fileChunkChars').value = settings.fileChunkChars;
   syncChunkRange();
@@ -65,6 +66,7 @@ function collectAndSave() {
   settings.promptTemplate = document.getElementById('promptTemplate').value;
   settings.theme = document.getElementById('theme').value;
   settings.autoTranslate = document.getElementById('autoTranslate').checked;
+  settings.autoCopy = document.getElementById('autoCopy').checked;
   settings.fileChunkMode = document.getElementById('fileChunkMode').value;
   settings.fileChunkChars = clampFileChunkChars(document.getElementById('fileChunkChars').value);
 
@@ -99,6 +101,7 @@ function bindEvents() {
     'promptTemplate',
     'theme',
     'autoTranslate',
+    'autoCopy',
     'fileChunkMode',
     'fileChunkChars'
   ];

@@ -282,6 +282,7 @@ async function translateFile() {
     el.fileStatus.textContent = `完成：${parsed.segments.length} 段已翻译`;
     el.fileCopyBtn.disabled = false;
     el.fileDownloadBtn.disabled = false;
+    if (settings.autoCopy) copyText(output, '已复制译文');
   } catch (e) {
     if (e.message === CANCELLED || controller.signal.aborted) {
       el.fileStatus.textContent = '已取消';
