@@ -66,6 +66,7 @@ let availableModels = [];
 
 function renderModelList(filter = '') {
   const query = filter.trim().toLowerCase();
+  const currentModel = document.getElementById('model').value.trim();
   const matches = availableModels.filter((model) => {
     if (!query) return true;
     return model.id.toLowerCase().includes(query) || model.name.toLowerCase().includes(query);
@@ -76,18 +77,29 @@ function renderModelList(filter = '') {
   for (const model of matches) {
     const item = document.createElement('button');
     item.type = 'button';
-    item.className = 'list-group-item list-group-item-action';
+    item.className = 'list-group-item list-group-item-action d-flex align-items-center gap-2';
 
+    const info = document.createElement('span');
+    info.className = 'flex-grow-1 min-w-0';
     const primary = document.createElement('span');
     primary.className = 'd-block text-break';
-    primary.textContent = model.name;
-    item.appendChild(primary);
+    primary.textContent = model.id;
+    info.appendChild(primary);
 
     if (model.name !== model.id) {
       const secondary = document.createElement('small');
       secondary.className = 'd-block text-body-secondary text-break';
-      secondary.textContent = model.id;
-      item.appendChild(secondary);
+      secondary.textContent = model.name;
+      info.appendChild(secondary);
+    }
+    item.appendChild(info);
+
+    if (model.id === currentModel) {
+      item.setAttribute('aria-current', 'true');
+      const check = document.createElement('i');
+      check.className = 'bi bi-check-lg text-primary';
+      check.setAttribute('aria-hidden', 'true');
+      item.appendChild(check);
     }
 
     item.addEventListener('click', () => {
@@ -98,6 +110,7 @@ function renderModelList(filter = '') {
     fragment.appendChild(item);
   }
   list.replaceChildren(fragment);
+  list.classList.toggle('d-none', matches.length === 0);
   document.getElementById('modelListEmpty').classList.toggle('d-none', matches.length > 0);
   document.getElementById('modelListCount').textContent =
     `共 ${availableModels.length} 个模型${query ? `，匹配 ${matches.length} 个` : ''}`;

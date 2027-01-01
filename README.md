@@ -47,6 +47,7 @@ https://workear34.github.io/EaziTrans/
 
 - [ ] 实现 Word、PDF 等文档翻译
 - [ ] 翻译时支持开启模型思考
+- [x] 通过 API 获取模型列表
 - [ ] 支持多个翻译智能体并自定义
 - [ ] 改进密钥存储方式
 - [ ] 使用 IndexedDB 实现翻译历史记录
