@@ -6,6 +6,11 @@ import { settings, loadSettings, saveSettings, resetSettings, DEFAULT_SETTINGS, 
 import { showToast, setButtonLoading, applyTheme, initThemeListener, Dialog } from './ui.js';
 import { createProvider, resolveEndpointUrl } from './api/index.js';
 import {
+  PROVIDER_FORMATS,
+  getProviderAdapter,
+  supportsResponsesApiOption
+} from './api/formats.js';
+import {
   getReasoningEffortLabel,
   getReasoningEffortOptions,
   isSlowReasoningEffort,
@@ -16,21 +21,13 @@ import {
   DEFAULT_PROVIDER_ID,
   DOMESTIC_PROVIDERS,
   ORIGINAL_PROVIDERS,
-  PROVIDER_FORMATS,
   createCustomProvider,
   getActiveProvider,
   getProviderById,
   getProviderConfig,
-  getProviderRequestFormat,
   getUniqueCustomProviderName,
-  isProviderNameTaken,
-  supportsResponsesApiOption
+  isProviderNameTaken
 } from './providers.js';
-
-// 导入提供商适配器（触发注册）
-import './api/openai.js';
-import './api/responses.js';
-import './api/claude.js';
 
 // 项目版本：v0.4.0-4（43e0cc1 · 2026-11-09）
 // 版本号取自最近的 tag，-N 为距该 tag 的提交数；git 信息缺失时自动省略
@@ -67,10 +64,11 @@ function renderProviderOptions(selectedId = settings.provider) {
 
 function getCurrentReasoningCapability() {
   const providerId = settings.provider;
+  const provider = getProviderById(providerId, settings.customProviders);
   const model = document.getElementById('model').value.trim();
   const raw = settings.providerConfigs[providerId] || {};
   const storedCapability = raw.reasoningModel === model ? raw.reasoningCapability : null;
-  return resolveReasoningCapability(providerId, model, storedCapability);
+  return resolveReasoningCapability(provider, model, storedCapability);
 }
 
 function renderReasoningControls() {
@@ -359,10 +357,9 @@ async function fetchModelList() {
     );
     if (!providerDef) throw new Error('提供商不存在');
     const provider = createProvider(
-      getProviderRequestFormat(providerDef, {
+      getProviderAdapter(providerDef, {
         useResponsesApi: document.getElementById('useResponsesApi').checked
-      }),
-      providerDef.options
+      })
     );
     const models = await provider.listModels({ baseUrl, path, apiKey });
     if (!models.length) return showToast('API 未返回可用模型');
@@ -558,7 +555,7 @@ async function testApi() {
     const providerDef = getProviderById(document.getElementById('provider').value, settings.customProviders);
     if (!providerDef) throw new Error('提供商不存在');
     const formConfig = readProviderFormConfig();
-    const provider = createProvider(getProviderRequestFormat(providerDef, formConfig), providerDef.options);
+    const provider = createProvider(getProviderAdapter(providerDef, formConfig));
     const endpointUrl = resolveEndpointUrl(formConfig.baseUrl, formConfig.path);
     const requestConfig = { ...settings, ...formConfig };
     const res = await fetch(endpointUrl, provider.buildRequest('Hello', 'en', 'zh-hans', requestConfig));

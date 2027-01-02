@@ -1,6 +1,7 @@
-// src/api/responses.js
+// OpenAI Responses API 提供商
 import { Provider, registerProvider } from './index.js';
-import { langMap } from '../settings.js';
+import { langMap } from '../languages.js';
+import { getOpenAIReasoningCapability } from './openai-chat-completions.js';
 
 export class ResponsesProvider extends Provider {
   getHeaders(config) {
@@ -104,3 +105,15 @@ export class ResponsesProvider extends Provider {
 }
 
 registerProvider('openai-responses', ResponsesProvider);
+
+export const openAIResponsesProvider = {
+  id: 'openai-responses',
+  name: 'OpenAI (Responses API)',
+  group: 'original',
+  format: 'openai-responses',
+  baseUrl: 'https://api.openai.com/v1',
+  path: '/responses',
+  getReasoningCapability: getOpenAIReasoningCapability
+};
+
+export default openAIResponsesProvider;

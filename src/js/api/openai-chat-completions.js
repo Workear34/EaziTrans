@@ -1,5 +1,6 @@
 import { Provider, registerProvider } from './index.js';
-import { langMap } from '../settings.js';
+import { langMap } from '../languages.js';
+import { makeCapability } from '../reasoning.js';
 
 function getReasoningDetailsText(details) {
   if (!Array.isArray(details)) return '';
@@ -24,33 +25,7 @@ export class OpenAIProvider extends Provider {
 
   applyReasoning(body, effort) {
     if (!effort) return;
-
-    const style = this.options?.reasoningStyle || 'openai';
     const enabled = effort !== 'off';
-
-    if (style === 'openrouter') {
-      if (!enabled) body.reasoning = { enabled: false };
-      else if (effort === 'on') body.reasoning = { enabled: true };
-      else body.reasoning = { effort };
-      return;
-    }
-
-    if (style === 'moonshot') {
-      if (!enabled) body.thinking = { type: 'disabled' };
-      else if (effort === 'on') body.thinking = { type: 'enabled' };
-      else body.reasoning_effort = effort;
-      return;
-    }
-
-    if (style === 'deepseek' || style === 'glm' || style === 'minimax') {
-      if (!enabled) {
-        body.thinking = { type: 'disabled' };
-        return;
-      }
-      body.thinking = { type: style === 'minimax' ? 'adaptive' : 'enabled' };
-      if (effort !== 'on') body.reasoning_effort = effort;
-      return;
-    }
 
     if (!enabled) body.reasoning_effort = 'none';
     else if (effort !== 'on') body.reasoning_effort = effort;
@@ -135,3 +110,32 @@ export class OpenAIProvider extends Provider {
 }
 
 registerProvider('openai', OpenAIProvider);
+
+export function getOpenAIReasoningCapability(modelId) {
+  const model = String(modelId || '').trim().toLowerCase();
+  if (!model) return null;
+
+  const match = /^gpt-6(?:\.\d+)?-(astra|sol|terra|luna)(?:$|-)/.exec(model);
+  if (!match) return null;
+
+  const optional = match[1] === 'terra' || match[1] === 'luna';
+  return makeCapability({
+    supported: true,
+    efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
+    defaultEffort: 'medium',
+    canDisable: optional,
+    mandatory: !optional
+  });
+}
+
+export const openAIProvider = {
+  id: 'openai',
+  name: 'OpenAI (Chat Completions API)',
+  group: 'original',
+  format: 'openai',
+  baseUrl: 'https://api.openai.com/v1',
+  path: '/chat/completions',
+  getReasoningCapability: getOpenAIReasoningCapability
+};
+
+export default openAIProvider;

@@ -1,124 +1,40 @@
-// 提供商的 API 格式与内置目录
+// 内置提供商注册与按提供商保存的配置
+import { getProviderFormat } from './api/formats.js';
 import { normalizeReasoningEffort, resolveReasoningCapability } from './reasoning.js';
-
-// API 格式决定请求体、认证头和流式解析方式
-export const PROVIDER_FORMATS = {
-  openai: {
-    label: 'OpenAI (Chat Completions API)',
-    customName: '自定义 OpenAI',
-    endpointSuffix: '/chat/completions',
-    defaultPath: '/chat/completions'
-  },
-  'openai-responses': {
-    label: 'OpenAI (Responses API)',
-    customName: '自定义 OpenAI Responses',
-    endpointSuffix: '/responses',
-    defaultPath: '/responses'
-  },
-  claude: {
-    label: 'Anthropic Claude',
-    customName: '自定义 Anthropic',
-    endpointSuffix: '/messages',
-    defaultPath: '/v1/messages'
-  }
-};
+import deepseekProvider from './api/deepseek.js';
+import glmProvider from './api/glm.js';
+import minimaxProvider from './api/minimax.js';
+import moonshotProvider from './api/moonshot.js';
+import openAIProvider from './api/openai-chat-completions.js';
+import openAIResponsesProvider from './api/openai-responses.js';
+import openrouterProvider from './api/openrouter.js';
+import claudeProvider from './api/claude.js';
 
 export const DEFAULT_PROVIDER_ID = 'openai';
 
 // 首批国内及聚合提供商（按界面展示顺序）
 export const DOMESTIC_PROVIDERS = [
-  {
-    id: 'deepseek',
-    name: 'DeepSeek',
-    format: 'openai',
-    baseUrl: 'https://api.deepseek.com',
-    path: '/chat/completions',
-    options: { reasoningStyle: 'deepseek' }
-  },
-  {
-    id: 'moonshot',
-    name: 'Moonshot',
-    format: 'openai',
-    baseUrl: 'https://api.moonshot.cn/v1',
-    path: '/chat/completions',
-    options: { reasoningStyle: 'moonshot' }
-  },
-  {
-    id: 'glm',
-    name: 'GLM',
-    format: 'openai',
-    baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
-    path: '/chat/completions',
-    options: { reasoningStyle: 'glm' },
-    // 智谱没有官方模型列表接口，隐藏获取模型列表按钮
-    supportsModelList: false
-  },
-  {
-    id: 'minimax',
-    name: 'MiniMax',
-    format: 'openai',
-    baseUrl: 'https://api.minimax.cn/v1',
-    path: '/chat/completions',
-    options: { reasoningStyle: 'minimax' }
-  },
-  {
-    id: 'openrouter',
-    name: 'OpenRouter',
-    format: 'openai',
-    baseUrl: 'https://openrouter.ai/api/v1',
-    path: '/chat/completions',
-    options: { reasoningStyle: 'openrouter' }
-  }
+  deepseekProvider,
+  moonshotProvider,
+  glmProvider,
+  minimaxProvider,
+  openrouterProvider
 ];
 
 // 原始厂商，固定显示在提供商列表下方
 export const ORIGINAL_PROVIDERS = [
-  {
-    id: 'openai',
-    name: 'OpenAI (Chat Completions API)',
-    format: 'openai',
-    baseUrl: 'https://api.openai.com/v1',
-    path: '/chat/completions'
-  },
-  {
-    id: 'openai-responses',
-    name: 'OpenAI (Responses API)',
-    format: 'openai-responses',
-    baseUrl: 'https://api.openai.com/v1',
-    path: '/responses'
-  },
-  {
-    id: 'claude',
-    name: 'Anthropic Claude',
-    format: 'claude',
-    baseUrl: 'https://api.anthropic.com',
-    path: '/v1/messages'
-  }
+  openAIProvider,
+  openAIResponsesProvider,
+  claudeProvider
 ];
 
 export const BUILTIN_PROVIDERS = [...DOMESTIC_PROVIDERS, ...ORIGINAL_PROVIDERS];
-
-export function getProviderFormat(format) {
-  return PROVIDER_FORMATS[format] || null;
-}
 
 export function getProviderById(id, customProviders = []) {
   if (typeof id !== 'string') return null;
   return BUILTIN_PROVIDERS.find((provider) => provider.id === id)
     || (Array.isArray(customProviders) ? customProviders.find((provider) => provider.id === id) : null)
     || null;
-}
-
-// 非原始提供商当前为 OpenAI Chat 格式时，可单独选择改用 Responses API
-export function supportsResponsesApiOption(provider) {
-  if (!provider || provider.format !== 'openai') return false;
-  return !ORIGINAL_PROVIDERS.some((item) => item.id === provider.id);
-}
-
-// 将提供商格式和每个提供商的 Responses 开关合并为实际请求格式
-export function getProviderRequestFormat(provider, config = null) {
-  if (provider?.format === 'openai' && config?.useResponsesApi === true) return 'openai-responses';
-  return provider?.format;
 }
 
 export function getActiveProvider(settings) {
@@ -151,7 +67,7 @@ export function getProviderConfig(settings, providerId = settings.provider) {
 
   const model = typeof saved.model === 'string' ? saved.model : defaults.model;
   const storedCapability = saved.reasoningModel === model ? saved.reasoningCapability : null;
-  const reasoningCapability = resolveReasoningCapability(provider.id, model, storedCapability);
+  const reasoningCapability = resolveReasoningCapability(provider, model, storedCapability);
   const reasoningEffort = normalizeReasoningEffort(saved.reasoningEffort, reasoningCapability);
 
   return {
