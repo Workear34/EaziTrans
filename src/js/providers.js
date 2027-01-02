@@ -22,7 +22,45 @@ export const PROVIDER_FORMATS = {
 export const DEFAULT_PROVIDER_ID = 'openai';
 
 // 首批国内及聚合提供商（按界面展示顺序）
-export const DOMESTIC_PROVIDERS = [];
+export const DOMESTIC_PROVIDERS = [
+  {
+    id: 'deepseek',
+    name: 'DeepSeek',
+    format: 'openai',
+    baseUrl: 'https://api.deepseek.com',
+    path: '/chat/completions',
+    // DeepSeek 默认开启思考，翻译时关闭
+    options: { disableThinking: true }
+  },
+  {
+    id: 'moonshot',
+    name: 'Moonshot',
+    format: 'openai',
+    baseUrl: 'https://api.moonshot.cn/v1',
+    path: '/chat/completions'
+  },
+  {
+    id: 'glm',
+    name: 'GLM',
+    format: 'openai',
+    baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
+    path: '/chat/completions'
+  },
+  {
+    id: 'minimax',
+    name: 'MiniMax',
+    format: 'openai',
+    baseUrl: 'https://api.minimax.cn/v1',
+    path: '/chat/completions'
+  },
+  {
+    id: 'openrouter',
+    name: 'OpenRouter',
+    format: 'openai',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    path: '/chat/completions'
+  }
+];
 
 // 原始厂商，固定显示在提供商列表下方
 export const ORIGINAL_PROVIDERS = [
