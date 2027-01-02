@@ -1,7 +1,7 @@
 import { settings } from './settings.js';
 import { getActiveProvider, getActiveProviderConfig } from './providers.js';
 import { createProvider, resolveEndpointUrl } from './api/index.js';
-import { showToast, setButtonLoading, copyText } from './ui.js';
+import { showToast, setButtonLoading, copyText, Modal } from './ui.js';
 import { decodeBuffer, ENCODINGS, DEFAULT_ENCODING } from './file/decode.js';
 import { parseByExtension, getExtension, SUPPORTED_EXTENSIONS } from './file/parsers.js';
 import { translateSegments, DEFAULT_BATCH_CHARS } from './file/translate.js';
@@ -14,12 +14,15 @@ import './api/claude.js';
 const CANCELLED = 'CANCELLED';
 
 const el = {};
+let fileThinkingModal;
 const state = {
   file: null,       // 原始 File 对象（即使解码失败也保留，便于换编码重试）
   buffer: null,     // 文件原始字节，换编码重试时复用，不必重复读取
   parsed: null,     // parsers 的解析结果，解码成功前为 null
   output: '',       // 译文原文（权威副本）
-  controller: null  // 进行中的 AbortController
+  controller: null, // 进行中的 AbortController
+  reasonings: [],   // 每个请求已完成的思考过程
+  currentReasoning: ''
 };
 
 export function initFileTab() {
@@ -28,11 +31,12 @@ export function initFileTab() {
     'fileSelectedInfo', 'fileSourcePreview', 'fileName', 'fileSize', 'fileEncoding', 'fileCharCount',
     'fileClearBtn', 'fileTranslateBtn', 'fileCancelBtn', 'fileProgressWrap',
     'fileProgressBar', 'fileStatus', 'fileResult', 'fileResultCharCount',
-    'fileCopyBtn', 'fileDownloadBtn'
+    'fileCopyBtn', 'fileDownloadBtn', 'fileShowThinkingBtn'
   ]) {
     el[id] = document.getElementById(id);
   }
 
+  fileThinkingModal = new Modal(document.getElementById('fileThinkingModal'));
   fillEncodingOptions();
   bindEvents();
   updateIdleState();
@@ -97,6 +101,12 @@ function bindEvents() {
     if (!state.output) return showToast('还没有可复制的译文');
     copyText(state.output, '已复制译文');
   });
+  el.fileShowThinkingBtn.addEventListener('click', () => {
+    const text = getFileReasoningText();
+    if (!text) return;
+    document.getElementById('fileThinkingContent').textContent = text;
+    fileThinkingModal.show();
+  });
   el.fileDownloadBtn.addEventListener('click', downloadResult);
 }
 
@@ -106,6 +116,21 @@ const show = (element, visible) => element.classList.toggle('d-none', !visible);
 function setFileResult(text) {
   el.fileResult.value = text;
   el.fileResultCharCount.textContent = text.length.toLocaleString('en-US');
+}
+
+function resetFileReasoning() {
+  state.reasonings = [];
+  state.currentReasoning = '';
+  el.fileShowThinkingBtn.classList.add('d-none');
+  el.fileResult.classList.remove('is-thinking');
+  document.getElementById('fileThinkingContent').textContent = '';
+}
+
+function getFileReasoningText() {
+  const all = [...state.reasonings];
+  if (state.currentReasoning) all.push(state.currentReasoning);
+  if (!all.length) return '';
+  return all.map((text, index) => `【请求 ${index + 1}】\n${text}`).join('\n\n');
 }
 
 /** 读取文件、按所选编码解码、解析出可翻译片段 */
@@ -154,6 +179,7 @@ async function loadFile(file) {
   el.fileSourcePreview.value = text;
   setFileResult('');
   state.output = '';
+  resetFileReasoning();
 
   show(el.fileDropZone, false);
   show(el.fileSourcePreview, true);
@@ -174,6 +200,7 @@ function showLoadFailure(file, message) {
   el.fileSourcePreview.value = '';
   setFileResult('');
   state.output = '';
+  resetFileReasoning();
   state.parsed = null;
 
   show(el.fileDropZone, false);
@@ -200,6 +227,7 @@ function resetFile() {
   state.output = '';
   el.fileInput.value = '';
   setFileResult('');
+  resetFileReasoning();
   el.fileSourcePreview.value = '';
   el.fileName.textContent = '';
   el.fileSize.textContent = '';
@@ -265,12 +293,30 @@ async function translateFile() {
   setProgress(0, parsed.segments.length, whole ? '正在翻译整份文件…' : '准备中…');
   setFileResult('');
   state.output = '';
+  resetFileReasoning();
 
   try {
     const translations = await translateSegments({
       segments: parsed.segments,
       budget,
-      translateOnce: (text) => translateOnce(text, srcLang, tgtLang, controller.signal),
+      translateOnce: (text) => {
+        state.currentReasoning = '';
+        setFileResult('');
+        el.fileResult.classList.remove('is-thinking');
+        return translateOnce(text, srcLang, tgtLang, controller.signal, {
+          onReasoning: (_chunk, all) => {
+            state.currentReasoning = all;
+            setFileResult(all);
+            el.fileResult.classList.add('is-thinking');
+            el.fileShowThinkingBtn.classList.remove('d-none');
+            document.getElementById('fileThinkingContent').textContent = getFileReasoningText();
+          },
+          onReasoningEnd: (all) => {
+            if (all) state.reasonings.push(all);
+            state.currentReasoning = '';
+          }
+        });
+      },
       onProgress: ({ done, total }) => setProgress(done, total, `正在翻译 ${done}/${total} 段`),
       shouldCancel: () => controller.signal.aborted
     });
@@ -282,6 +328,8 @@ async function translateFile() {
     // 预览可以接受，但复制和下载必须用这份原始字符串才能保住原文件的换行风格
     state.output = output;
     setFileResult(output);
+    el.fileResult.classList.remove('is-thinking');
+    if (state.reasonings.length) el.fileShowThinkingBtn.classList.remove('d-none');
     el.fileStatus.textContent = `完成：${parsed.segments.length} 段已翻译`;
     el.fileCopyBtn.disabled = false;
     el.fileDownloadBtn.disabled = false;
@@ -309,29 +357,42 @@ function cancelTranslation() {
 }
 
 /** 单次请求：构建请求 → 发 fetch → 读完流式响应 */
-async function translateOnce(text, srcLang, tgtLang, signal) {
+async function translateOnce(text, srcLang, tgtLang, signal, callbacks = {}) {
   const providerDef = getActiveProvider(settings);
   const apiConfig = getActiveProviderConfig(settings);
   const provider = createProvider(providerDef.format, providerDef.options);
   const endpointUrl = resolveEndpointUrl(apiConfig.baseUrl, apiConfig.path);
   const init = provider.buildRequest(text, srcLang, tgtLang, { ...settings, ...apiConfig });
 
-  const res = await fetch(endpointUrl, { ...init, signal });
-
-  if (!res.ok) {
-    let message = `请求失败（HTTP ${res.status}）`;
-    try {
-      const err = await res.json();
-      message = err?.error?.message || err?.message || message;
-    } catch {
-      // 非 JSON 错误体，保留默认提示
-    }
-    throw new Error(message);
-  }
-
   let out = '';
-  for await (const chunk of provider.stream(res)) out += chunk;
-  return stripCodeFence(out).trim();
+  let reasoning = '';
+
+  try {
+    const res = await fetch(endpointUrl, { ...init, signal });
+
+    if (!res.ok) {
+      let message = `请求失败（HTTP ${res.status}）`;
+      try {
+        const err = await res.json();
+        message = err?.error?.message || err?.message || message;
+      } catch {
+        // 非 JSON 错误体，保留默认提示
+      }
+      throw new Error(message);
+    }
+
+    for await (const event of provider.stream(res)) {
+      if (event.type === 'reasoning') {
+        reasoning += event.text;
+        callbacks.onReasoning?.(event.text, reasoning);
+      } else if (event.type === 'text') {
+        out += event.text;
+      }
+    }
+    return stripCodeFence(out).trim();
+  } finally {
+    callbacks.onReasoningEnd?.(reasoning);
+  }
 }
 
 // 模型有时会把结果包在 ``` 代码块里，去掉以免破坏批量切分

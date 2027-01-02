@@ -87,7 +87,9 @@ export class ClaudeProvider extends Provider {
 
             if (currentEvent === 'content_block_delta') {
               if (json.delta?.type === 'text_delta' && json.delta.text) {
-                yield json.delta.text;
+                yield { type: 'text', text: json.delta.text };
+              } else if (json.delta?.type === 'thinking_delta' && json.delta.thinking) {
+                yield { type: 'reasoning', text: json.delta.thinking };
               }
             } else if (currentEvent === 'message_stop') {
               return;

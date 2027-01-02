@@ -145,9 +145,15 @@
                                         <div class="text-body-secondary align-self-center">
                                             共 <span id="targetCharCount">0</span> 个字符
                                         </div>
-                                        <button class="btn btn-outline-secondary align-self-end" id="copyBtn">
-                                            <i class="bi bi-copy"></i>
-                                        </button>
+                                        <div class="d-flex gap-2">
+                                            <button class="btn btn-outline-secondary align-self-end d-none"
+                                                id="showThinkingBtn" aria-label="查看思考过程" title="查看思考过程">
+                                                <i class="bi bi-lightbulb"></i>
+                                            </button>
+                                            <button class="btn btn-outline-secondary align-self-end" id="copyBtn">
+                                                <i class="bi bi-copy"></i>
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -293,6 +299,10 @@
                                             共 <span id="fileResultCharCount">0</span> 个字符
                                         </div>
                                         <div class="d-flex gap-2">
+                                            <button class="btn btn-outline-secondary d-none" id="fileShowThinkingBtn"
+                                                aria-label="查看思考过程" title="查看思考过程">
+                                                <i class="bi bi-lightbulb"></i>
+                                            </button>
                                             <button class="btn btn-outline-secondary" id="fileCopyBtn" disabled>
                                                 <i class="bi bi-copy"></i>
                                             </button>
@@ -309,6 +319,37 @@
             </div>
         </div>
 
+    </div>
+
+    <!-- 文本翻译思考过程 -->
+    <div class="modal fade" id="thinkingModal" tabindex="-1" aria-labelledby="thinkingModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="thinkingModalLabel">思考过程</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <pre class="thinking-content" id="thinkingContent"></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 文件翻译思考过程 -->
+    <div class="modal fade" id="fileThinkingModal" tabindex="-1" aria-labelledby="fileThinkingModalLabel"
+        aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="fileThinkingModalLabel">文件翻译思考过程</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <pre class="thinking-content" id="fileThinkingContent"></pre>
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- Toast 预留-->

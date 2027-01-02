@@ -78,7 +78,16 @@ export class ResponsesProvider extends Provider {
             const json = JSON.parse(data);
 
             if (currentEvent === 'response.output_text.delta') {
-              if (json.delta) yield json.delta;
+              if (typeof json.delta === 'string' && json.delta) {
+                yield { type: 'text', text: json.delta };
+              }
+            } else if (
+              currentEvent === 'response.reasoning_summary_text.delta'
+              || currentEvent === 'response.reasoning_text.delta'
+            ) {
+              if (typeof json.delta === 'string' && json.delta) {
+                yield { type: 'reasoning', text: json.delta };
+              }
             } else if (currentEvent === 'response.completed') {
               return;
             }

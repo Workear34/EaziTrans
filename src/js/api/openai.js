@@ -1,6 +1,20 @@
 import { Provider, registerProvider } from './index.js';
 import { langMap } from '../settings.js';
 
+function getReasoningDetailsText(details) {
+  if (!Array.isArray(details)) return '';
+  let text = '';
+  for (const detail of details) {
+    if (!detail || typeof detail !== 'object') continue;
+    if (detail.type === 'reasoning.text' && typeof detail.text === 'string') {
+      text += detail.text;
+    } else if (detail.type === 'reasoning.summary' && typeof detail.summary === 'string') {
+      text += detail.summary;
+    }
+  }
+  return text;
+}
+
 export class OpenAIProvider extends Provider {
   getHeaders(config) {
     return {
@@ -94,8 +108,23 @@ export class OpenAIProvider extends Provider {
           if (data === '[DONE]') continue;
           try {
             const json = JSON.parse(data);
-            const content = json.choices?.[0]?.delta?.content;
-            if (content) yield content;
+            const delta = json.choices?.[0]?.delta;
+            if (!delta) continue;
+
+            const reasoning = typeof delta.reasoning_content === 'string'
+              ? delta.reasoning_content
+              : (typeof delta.reasoning === 'string' ? delta.reasoning : '');
+            if (reasoning) {
+              yield { type: 'reasoning', text: reasoning };
+            } else {
+              const reasoningText = getReasoningDetailsText(delta.reasoning_details);
+              if (reasoningText) yield { type: 'reasoning', text: reasoningText };
+            }
+
+            const content = delta.content;
+            if (typeof content === 'string' && content) {
+              yield { type: 'text', text: content };
+            }
           } catch {
             // skip malformed JSON lines
           }

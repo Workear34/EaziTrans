@@ -15,7 +15,8 @@ import {
   initThemeListener,
   copyResult,
   initCharCount,
-  refreshCharCount
+  refreshCharCount,
+  Modal
 } from './ui.js';
 
 // 导入提供商适配器（触发注册）
@@ -23,10 +24,26 @@ import './api/openai.js';
 import './api/claude.js';
 import './api/responses.js';
 
+const thinkingModal = new Modal(document.getElementById('thinkingModal'));
+let lastReasoning = '';
+
+function resetReasoningDisplay() {
+  lastReasoning = '';
+  document.getElementById('targetText').classList.remove('is-thinking');
+  document.getElementById('showThinkingBtn').classList.add('d-none');
+  document.getElementById('copyBtn').disabled = false;
+  document.getElementById('thinkingContent').textContent = '';
+}
+
 function bindEvents() {
   document.getElementById('swapBtn').addEventListener('click', swapLanguages);
   document.getElementById('translateBtn').addEventListener('click', translate);
   document.getElementById('copyBtn').addEventListener('click', () => copyResult());
+  document.getElementById('showThinkingBtn').addEventListener('click', () => {
+    if (!lastReasoning) return;
+    document.getElementById('thinkingContent').textContent = lastReasoning;
+    thinkingModal.show();
+  });
   document.getElementById('sourceText').addEventListener('input', () => {
     autoTranslate();
     updateTranslateBtnState();
@@ -84,6 +101,8 @@ async function translate() {
   if (!apiConfig.apiKey) return showToast('请先设置 API 密钥');
   if (!apiConfig.model) return showToast('请先设置模型');
 
+  resetReasoningDisplay();
+
   const srcLang = document.getElementById('sourceLang').value;
   const tgtLang = document.getElementById('targetLang').value;
   if (srcLang === tgtLang) {
@@ -97,6 +116,9 @@ async function translate() {
   setButtonLoading(translateBtn, true);
   document.getElementById('targetText').value = '';
   refreshCharCount('targetText');
+
+  let showingReasoning = false;
+  let hasFinalText = false;
 
   try {
     const provider = createProvider(providerDef.format, providerDef.options);
@@ -115,17 +137,45 @@ async function translate() {
       throw new Error(message);
     }
 
-    for await (const chunk of provider.stream(res)) {
-      document.getElementById('targetText').value += chunk;
-      refreshCharCount('targetText');
+    for await (const event of provider.stream(res)) {
+      if (event.type === 'reasoning') {
+        lastReasoning += event.text;
+        document.getElementById('thinkingContent').textContent = lastReasoning;
+        if (!hasFinalText) {
+          if (!showingReasoning) {
+            showingReasoning = true;
+            document.getElementById('targetText').classList.add('is-thinking');
+            document.getElementById('copyBtn').disabled = true;
+          }
+          document.getElementById('targetText').value += event.text;
+          refreshCharCount('targetText');
+        }
+        document.getElementById('showThinkingBtn').classList.remove('d-none');
+      } else if (event.type === 'text') {
+        if (!hasFinalText) {
+          hasFinalText = true;
+          if (showingReasoning) {
+            document.getElementById('targetText').value = '';
+            document.getElementById('targetText').classList.remove('is-thinking');
+            showingReasoning = false;
+          }
+          document.getElementById('copyBtn').disabled = false;
+        }
+        document.getElementById('targetText').value += event.text;
+        refreshCharCount('targetText');
+      }
     }
-    if (settings.autoCopy) copyResult();
+    if (settings.autoCopy && hasFinalText) copyResult();
   } catch (e) {
     // 控制台输出错误
     console.error(e);
     // Toast 显示错误信息
     showToast(`翻译失败：${e.message || e}`);
   } finally {
+    if (lastReasoning) {
+      document.getElementById('showThinkingBtn').classList.remove('d-none');
+      if (!hasFinalText) document.getElementById('copyBtn').disabled = true;
+    }
     setButtonLoading(translateBtn, false);
     updateTranslateBtnState();
   }
