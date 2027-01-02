@@ -269,17 +269,20 @@ function renderModelList(filter = '') {
 
     const info = document.createElement('span');
     info.className = 'flex-grow-1 min-w-0';
+    const heading = document.createElement('span');
+    heading.className = 'model-name-row';
     const primary = document.createElement('span');
-    primary.className = 'd-block text-break';
+    primary.className = 'text-break';
     primary.textContent = model.name;
-    info.appendChild(primary);
+    heading.appendChild(primary);
 
     if (model.name && model.name !== model.id) {
       const idBadge = document.createElement('span');
       idBadge.className = 'badge badge-subtle theme-primary model-id-badge';
       idBadge.textContent = model.id;
-      info.appendChild(idBadge);
+      heading.appendChild(idBadge);
     }
+    info.appendChild(heading);
 
     const fields = [];
     if (model.vendor) fields.push(['厂商', model.vendor]);
