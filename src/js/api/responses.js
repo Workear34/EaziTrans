@@ -9,6 +9,17 @@ export class ResponsesProvider extends Provider {
     };
   }
 
+  applyReasoning(body, effort) {
+    if (!effort) return;
+    if (effort === 'off') {
+      body.reasoning = { effort: 'none' };
+    } else if (effort === 'on') {
+      body.reasoning = { summary: 'auto' };
+    } else {
+      body.reasoning = { effort, summary: 'auto' };
+    }
+  }
+
   buildRequest(text, srcLang, tgtLang, config) {
     const sourceLang = langMap[srcLang] || srcLang;
     const targetLang = langMap[tgtLang] || tgtLang;
@@ -28,9 +39,9 @@ export class ResponsesProvider extends Provider {
       input: [
         { role: 'user', content: userPrompt }
       ],
-      stream: true,
-      reasoning: { effort: 'none' }
+      stream: true
     };
+    this.applyReasoning(body, config.reasoningEffort);
 
     return {
       method: 'POST',

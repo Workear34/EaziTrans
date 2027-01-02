@@ -8,6 +8,40 @@ export class OpenAIProvider extends Provider {
     };
   }
 
+  applyReasoning(body, effort) {
+    if (!effort) return;
+
+    const style = this.options?.reasoningStyle || 'openai';
+    const enabled = effort !== 'off';
+
+    if (style === 'openrouter') {
+      if (!enabled) body.reasoning = { enabled: false };
+      else if (effort === 'on') body.reasoning = { enabled: true };
+      else body.reasoning = { effort };
+      return;
+    }
+
+    if (style === 'moonshot') {
+      if (!enabled) body.thinking = { type: 'disabled' };
+      else if (effort === 'on') body.thinking = { type: 'enabled' };
+      else body.reasoning_effort = effort;
+      return;
+    }
+
+    if (style === 'deepseek' || style === 'glm' || style === 'minimax') {
+      if (!enabled) {
+        body.thinking = { type: 'disabled' };
+        return;
+      }
+      body.thinking = { type: style === 'minimax' ? 'adaptive' : 'enabled' };
+      if (effort !== 'on') body.reasoning_effort = effort;
+      return;
+    }
+
+    if (!enabled) body.reasoning_effort = 'none';
+    else if (effort !== 'on') body.reasoning_effort = effort;
+  }
+
   buildRequest(text, srcLang, tgtLang, config) {
     const sourceLang = langMap[srcLang] || srcLang;
     const targetLang = langMap[tgtLang] || tgtLang;
@@ -29,9 +63,7 @@ export class OpenAIProvider extends Provider {
       ],
       stream: true
     };
-    if (this.options?.disableThinking) {
-      body.thinking = { type: 'disabled' };
-    }
+    this.applyReasoning(body, config.reasoningEffort);
 
     return {
       method: 'POST',

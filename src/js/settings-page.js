@@ -5,6 +5,12 @@ import { settings, loadSettings, saveSettings, resetSettings, DEFAULT_SETTINGS, 
 import { showToast, setButtonLoading, applyTheme, initThemeListener, Modal } from './ui.js';
 import { createProvider } from './api/index.js';
 import {
+  getReasoningEffortOptions,
+  isSlowReasoningEffort,
+  normalizeReasoningEffort,
+  resolveReasoningCapability
+} from './reasoning.js';
+import {
   DEFAULT_PROVIDER_ID,
   DOMESTIC_PROVIDERS,
   ORIGINAL_PROVIDERS,
@@ -55,19 +61,70 @@ function renderProviderOptions(selectedId = settings.provider) {
   select.value = getProviderById(selectedId, settings.customProviders) ? selectedId : settings.provider;
 }
 
+function getCurrentReasoningCapability() {
+  const providerId = settings.provider;
+  const model = document.getElementById('model').value.trim();
+  const raw = settings.providerConfigs[providerId] || {};
+  const storedCapability = raw.reasoningModel === model ? raw.reasoningCapability : null;
+  return resolveReasoningCapability(providerId, model, storedCapability);
+}
+
+function renderReasoningControls() {
+  const group = document.getElementById('reasoningGroup');
+  const select = document.getElementById('reasoningEffort');
+  const capability = getCurrentReasoningCapability();
+  const options = getReasoningEffortOptions(capability);
+
+  if (!options.length) {
+    group.classList.add('d-none');
+    select.replaceChildren();
+    select.value = '';
+    return;
+  }
+
+  const fragment = document.createDocumentFragment();
+  for (const option of options) {
+    const element = document.createElement('option');
+    element.value = option.value;
+    element.textContent = option.label;
+    fragment.appendChild(element);
+  }
+  select.replaceChildren(fragment);
+
+  const raw = settings.providerConfigs[settings.provider] || {};
+  select.value = normalizeReasoningEffort(raw.reasoningEffort, capability);
+  group.classList.remove('d-none');
+
+  if (capability.canDisable === false || !options.some((option) => option.value === 'off')) {
+    document.getElementById('reasoningHelp').textContent =
+      '该模型不能关闭思考，默认使用最低档；medium 及以上强度可能导致翻译时间明显变长。';
+  } else if (capability.efforts?.length) {
+    document.getElementById('reasoningHelp').textContent =
+      '默认关闭思考；medium 及以上强度可能导致翻译时间明显变长。';
+  } else {
+    document.getElementById('reasoningHelp').textContent = '默认关闭思考；开启后模型会返回思考过程。';
+  }
+}
+
 function writeProviderFormConfig(config) {
   document.getElementById('baseUrl').value = config.baseUrl;
   document.getElementById('apiPath').value = config.path;
   document.getElementById('apiKey').value = config.apiKey;
   document.getElementById('model').value = config.model;
+  renderReasoningControls();
 }
 
 function readProviderFormConfig() {
+  const model = document.getElementById('model').value.trim();
+  const capability = getCurrentReasoningCapability();
   return {
     baseUrl: document.getElementById('baseUrl').value.trim(),
     path: document.getElementById('apiPath').value.trim(),
     apiKey: document.getElementById('apiKey').value.trim(),
-    model: document.getElementById('model').value.trim()
+    model,
+    reasoningModel: model,
+    reasoningCapability: capability,
+    reasoningEffort: normalizeReasoningEffort(document.getElementById('reasoningEffort').value, capability)
   };
 }
 
@@ -219,7 +276,14 @@ function renderModelList(filter = '') {
     }
 
     item.addEventListener('click', () => {
+      const providerId = settings.provider;
+      const raw = settings.providerConfigs[providerId] || {};
+      raw.model = model.id;
+      raw.reasoningModel = model.id;
+      raw.reasoningCapability = model.reasoning || null;
+      settings.providerConfigs[providerId] = raw;
       document.getElementById('model').value = model.id;
+      renderReasoningControls();
       collectAndSave();
       modelListModal.hide();
     });
@@ -273,6 +337,7 @@ async function fetchModelList() {
 // 重置确认对话框
 const resetModal = new Modal(document.getElementById('resetModal'));
 const modelListModal = new Modal(document.getElementById('modelListModal'));
+const reasoningWarningModal = new Modal(document.getElementById('reasoningWarningModal'));
 const providerFormatModal = new Modal(document.getElementById('providerFormatModal'));
 const deleteProviderModal = new Modal(document.getElementById('deleteProviderModal'));
 const resetBtn = document.getElementById('resetSettingsBtn');
@@ -410,6 +475,12 @@ function confirmDeleteProvider() {
   showToast('已删除提供商');
 }
 
+function showReasoningWarning(effort) {
+  document.getElementById('reasoningWarningMessage').textContent =
+    `已选择「${effort}」思考强度。medium 及以上强度会消耗更多 token，并明显增加翻译等待时间。`;
+  reasoningWarningModal.show();
+}
+
 // 将所有设置恢复为默认并回填表单
 function resetForm() {
   resetSettings();
@@ -458,6 +529,12 @@ function bindEvents() {
       if (id === 'fileChunkMode') syncChunkControls();
     });
   }
+
+  document.getElementById('model').addEventListener('input', renderReasoningControls);
+  document.getElementById('reasoningEffort').addEventListener('change', (e) => {
+    if (isSlowReasoningEffort(e.target.value)) showReasoningWarning(e.target.value);
+    collectAndSave();
+  });
 
   // 切换提供商时保存当前表单，并回填目标提供商自己的配置
   document.getElementById('provider').addEventListener('change', () => {

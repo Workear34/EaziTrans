@@ -112,6 +112,12 @@
                         <div class="form-text" id="modelFetchHint">输入要使用的模型名称，或点击右侧的列表按钮从 API 获取并选择</div>
                     </div>
 
+                    <div class="mb-3 d-none" id="reasoningGroup">
+                        <label class="form-label" for="reasoningEffort">思考强度</label>
+                        <select class="form-select" id="reasoningEffort"></select>
+                        <div class="form-text" id="reasoningHelp"></div>
+                    </div>
+
                     <div class="mb-3">
                         <div class="d-flex justify-content-between align-items-center">
                             <label class="form-label mb-0">System Prompt</label>
@@ -253,6 +259,23 @@
                     <div class="form-text" id="modelListCount" aria-live="polite"></div>
                     <div class="list-group list-group-flush model-list border rounded mt-2" id="modelList"></div>
                     <div class="text-center text-body-secondary py-4 d-none" id="modelListEmpty">没有匹配的模型</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 思考强度提示对话框 -->
+    <div class="modal fade" id="reasoningWarningModal" tabindex="-1" aria-labelledby="reasoningWarningModalLabel"
+        aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="reasoningWarningModalLabel">思考强度提示</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body" id="reasoningWarningMessage"></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary" data-bs-dismiss="modal">知道了</button>
                 </div>
             </div>
         </div>

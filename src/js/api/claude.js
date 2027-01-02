@@ -12,6 +12,21 @@ export class ClaudeProvider extends Provider {
     };
   }
 
+  applyReasoning(body, config) {
+    const effort = config.reasoningEffort;
+    if (!effort || effort === 'off') return;
+
+    const modes = config.reasoningCapability?.thinkingModes || [];
+    if (modes.includes('adaptive')) {
+      body.thinking = { type: 'adaptive' };
+    } else if (modes.includes('enabled')) {
+      body.thinking = { type: 'enabled', budget_tokens: 4096 };
+    }
+
+    if (effort !== 'on') body.output_config = { effort };
+    if (body.thinking) body.max_tokens = 16384;
+  }
+
   buildRequest(text, srcLang, tgtLang, config) {
     const sourceLang = langMap[srcLang] || srcLang;
     const targetLang = langMap[tgtLang] || tgtLang;
@@ -34,6 +49,7 @@ export class ClaudeProvider extends Provider {
       ],
       stream: true
     };
+    this.applyReasoning(body, config);
 
     return {
       method: 'POST',
