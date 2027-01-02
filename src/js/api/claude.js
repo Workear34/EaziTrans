@@ -8,15 +8,20 @@ export class ClaudeProvider extends Provider {
   getHeaders(config) {
     return {
       'x-api-key': config.apiKey,
-      'anthropic-version': '2023-06-01'
+      'anthropic-version': '2026-10-21'
     };
   }
 
   applyReasoning(body, config) {
     const effort = config.reasoningEffort;
-    if (!effort || effort === 'off') return;
+    if (!effort) return;
 
     const modes = config.reasoningCapability?.thinkingModes || [];
+    if (effort === 'off') {
+      if (modes.includes('disabled')) body.thinking = { type: 'disabled' };
+      return;
+    }
+
     if (modes.includes('adaptive')) {
       body.thinking = { type: 'adaptive' };
     } else if (modes.includes('enabled')) {
