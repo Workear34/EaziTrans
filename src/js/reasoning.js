@@ -47,7 +47,7 @@ function normalizeThinkingModes(values) {
   return [...new Set(values.filter((value) => typeof value === 'string'))];
 }
 
-function makeCapability({
+export function makeCapability({
   supported = null,
   efforts = [],
   defaultEffort = null,
@@ -184,117 +184,6 @@ export function getReasoningInfo(item) {
   return makeCapability({ supported });
 }
 
-// 部分提供商的模型列表没有档位信息，按厂商公开文档兜底
-export function getStaticReasoningCapability(providerId, modelId) {
-  const model = String(modelId || '').trim().toLowerCase();
-  if (!model) return null;
-
-  if (providerId === 'deepseek' && /^deepseek(?:-|$)/.test(model)) {
-    return makeCapability({
-      supported: true,
-      efforts: ['low', 'high', 'max'],
-      defaultEffort: 'high',
-      canDisable: true,
-      mandatory: false
-    });
-  }
-
-  if (providerId === 'moonshot') {
-    if (/^kimi-k3\.2-flash(?:$|-)/.test(model)) {
-      return makeCapability({
-        supported: true,
-        efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
-        defaultEffort: 'max',
-        canDisable: false,
-        mandatory: true
-      });
-    }
-    if (/^kimi-k3(?:\.1-pro(?:-highspeed)?)?(?:$|-)/.test(model)) {
-      return makeCapability({
-        supported: true,
-        efforts: ['low', 'high', 'max'],
-        defaultEffort: 'max',
-        canDisable: false,
-        mandatory: true
-      });
-    }
-    if (/^kimi-k2\.7-code(?:$|-)/.test(model)) {
-      return makeCapability({ supported: true, canDisable: false, mandatory: true });
-    }
-    if (/^kimi-k2\.6(?:$|-)/.test(model)) {
-      return makeCapability({ supported: true, canDisable: true, mandatory: false });
-    }
-  }
-
-  if (providerId === 'glm') {
-    if (/^glm-5\.[34](?:$|-)/.test(model)) {
-      return makeCapability({
-        supported: true,
-        efforts: ['low', 'high', 'max'],
-        defaultEffort: 'max',
-        canDisable: false,
-        mandatory: true
-      });
-    }
-    if (/^glm-5\.2(?:$|-)/.test(model)) {
-      return makeCapability({
-        supported: true,
-        efforts: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
-        defaultEffort: 'max',
-        canDisable: true,
-        mandatory: false
-      });
-    }
-    if (/^glm-5/.test(model) || /^glm-4\.[5-7]/.test(model)) {
-      return makeCapability({ supported: true, canDisable: true, mandatory: false });
-    }
-  }
-
-  if (providerId === 'minimax') {
-    if (
-      /^minimax-m4(?:$|-)/.test(model)
-      || /^minimax-m3\.1-flash(?:$|-)/.test(model)
-      || model === 'minimax-internal-model'
-    ) {
-      return makeCapability({
-        supported: true,
-        efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
-        defaultEffort: 'max',
-        canDisable: false,
-        mandatory: true
-      });
-    }
-    if (/^minimax-m3(?:$|-)/.test(model)) {
-      return makeCapability({ supported: true, canDisable: true, mandatory: false });
-    }
-    if (/^deepseek-flash(?:$|-)/.test(model)) {
-      return makeCapability({
-        supported: true,
-        efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
-        defaultEffort: 'high',
-        canDisable: true,
-        mandatory: false
-      });
-    }
-  }
-
-  if (providerId === 'openai' || providerId === 'openai-responses') {
-    const match = /^gpt-6(?:\.\d+)?-(astra|sol|terra|luna)(?:$|-)/.exec(model);
-    if (match) {
-      const optional = match[1] === 'terra' || match[1] === 'luna';
-      return makeCapability({
-        supported: true,
-        efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
-        defaultEffort: 'medium',
-        canDisable: optional,
-        mandatory: !optional
-      });
-    }
-  }
-
-  return null;
-}
-
 function mergeReasoningCapabilities(api, fallback) {
   if (!api && !fallback) return null;
 
@@ -316,10 +205,13 @@ function mergeReasoningCapabilities(api, fallback) {
   });
 }
 
-export function resolveReasoningCapability(providerId, modelId, storedCapability = null) {
+export function resolveReasoningCapability(provider, modelId, storedCapability = null) {
+  const fallback = typeof provider?.getReasoningCapability === 'function'
+    ? provider.getReasoningCapability(modelId)
+    : null;
   return mergeReasoningCapabilities(
     storedCapability && typeof storedCapability === 'object' ? storedCapability : null,
-    getStaticReasoningCapability(providerId, modelId)
+    fallback
   );
 }
 

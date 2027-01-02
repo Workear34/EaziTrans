@@ -1,5 +1,5 @@
 import { Provider, registerProvider } from './index.js';
-import { langMap } from '../settings.js';
+import { langMap } from '../languages.js';
 
 export class ClaudeProvider extends Provider {
   static modelsCursorParam = 'after_id';
@@ -112,3 +112,14 @@ export class ClaudeProvider extends Provider {
 }
 
 registerProvider('claude', ClaudeProvider);
+
+export const claudeProvider = {
+  id: 'claude',
+  name: 'Anthropic Claude',
+  group: 'original',
+  format: 'claude',
+  baseUrl: 'https://api.anthropic.com',
+  path: '/v1/messages'
+};
+
+export default claudeProvider;

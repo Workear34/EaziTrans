@@ -5,8 +5,9 @@ import '../scss/styles.scss'
 import * as bootstrap from 'bootstrap'
 
 import { settings, loadSettings } from './settings.js';
-import { getActiveProvider, getActiveProviderConfig, getProviderRequestFormat } from './providers.js';
+import { getActiveProvider, getActiveProviderConfig } from './providers.js';
 import { createProvider, resolveEndpointUrl } from './api/index.js';
+import { getProviderAdapter } from './api/formats.js';
 import { initFileTab } from './file-tab.js';
 import {
   showToast,
@@ -18,11 +19,6 @@ import {
   refreshCharCount,
   Modal
 } from './ui.js';
-
-// 导入提供商适配器（触发注册）
-import './api/openai.js';
-import './api/claude.js';
-import './api/responses.js';
 
 const thinkingModal = new Modal(document.getElementById('thinkingModal'));
 let lastReasoning = '';
@@ -122,7 +118,7 @@ async function translate() {
   let hasFinalText = false;
 
   try {
-    const provider = createProvider(getProviderRequestFormat(providerDef, apiConfig), providerDef.options);
+    const provider = createProvider(getProviderAdapter(providerDef, apiConfig));
     const endpointUrl = resolveEndpointUrl(apiConfig.baseUrl, apiConfig.path);
     const requestConfig = { ...settings, ...apiConfig };
     const res = await fetch(endpointUrl, provider.buildRequest(srcText, srcLang, tgtLang, requestConfig));

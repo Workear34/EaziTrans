@@ -1,15 +1,11 @@
 import { settings } from './settings.js';
-import { getActiveProvider, getActiveProviderConfig, getProviderRequestFormat } from './providers.js';
+import { getActiveProvider, getActiveProviderConfig } from './providers.js';
 import { createProvider, resolveEndpointUrl } from './api/index.js';
+import { getProviderAdapter } from './api/formats.js';
 import { showToast, setButtonLoading, copyText, Modal } from './ui.js';
 import { decodeBuffer, ENCODINGS, DEFAULT_ENCODING } from './file/decode.js';
 import { parseByExtension, getExtension, SUPPORTED_EXTENSIONS } from './file/parsers.js';
 import { translateSegments, DEFAULT_BATCH_CHARS } from './file/translate.js';
-
-// 触发 provider 注册（ESM 去重后不会重复执行）
-import './api/openai.js';
-import './api/responses.js';
-import './api/claude.js';
 
 const CANCELLED = 'CANCELLED';
 
@@ -360,7 +356,7 @@ function cancelTranslation() {
 async function translateOnce(text, srcLang, tgtLang, signal, callbacks = {}) {
   const providerDef = getActiveProvider(settings);
   const apiConfig = getActiveProviderConfig(settings);
-  const provider = createProvider(getProviderRequestFormat(providerDef, apiConfig), providerDef.options);
+  const provider = createProvider(getProviderAdapter(providerDef, apiConfig));
   const endpointUrl = resolveEndpointUrl(apiConfig.baseUrl, apiConfig.path);
   const init = provider.buildRequest(text, srcLang, tgtLang, { ...settings, ...apiConfig });
 
