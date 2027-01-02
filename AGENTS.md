@@ -38,6 +38,7 @@ src/
     settings-page.js — 设置页入口：表单回填、改动即自动保存
     settings.js      — 设置管理（localStorage 读写、语言映射）
     providers.js     — 提供商目录、API 格式定义、按提供商读取配置
+    reasoning.js     — 模型思考能力、强度档位与厂商文档兜底
     ui.js            — DOM 交互（Toast、对话框、主题切换、loading、复制）+ Bootstrap 组件按需注册
     api/
       index.js       — Provider 基类 + 工厂函数 + 端点地址解析
@@ -50,23 +51,26 @@ settings.html        — 设置页 UI 布局
 ```
 
 ## 架构要点
-- **双入口**：`index.html` → `src/js/main.js`（翻译页），`settings.html` → `src/js/settings-page.js`（设置页）。两页共用 `settings.js`、`providers.js`、`ui.js` 与 `api/` 模块。
-- **模块化**：`main.js` 仅负责翻译页编排，具体逻辑委托给各模块。`api/index.js` 定义 `Provider` 基类（`buildRequest` + `async *stream`），各适配器继承后注册到工厂；`providers.js` 管理内置/自定义提供商与 API 格式。
+- **双入口**：`index.html` → `src/js/main.js`（翻译页），`settings.html` → `src/js/settings-page.js`（设置页）。两页共用 `settings.js`、`providers.js`、`reasoning.js`、`ui.js` 与 `api/` 模块。
+- **模块化**：`main.js` 仅负责翻译页编排，具体逻辑委托给各模块。`api/index.js` 定义 `Provider` 基类（`buildRequest` + `async *stream`），各适配器继承后注册到工厂；`providers.js` 管理内置/自定义提供商与 API 格式，`reasoning.js` 统一解析模型思考能力与思考档位。
 - **构建配置**：`vite.config.js` 通过 `define` 注入 `__APP_VERSION__`、`__GIT_COUNT__`、`__GIT_COMMIT__`、`__GIT_DATE__`（分别由 `git describe --tags --long`、`git rev-parse --short`、`git log -1 --format=%cs` 读取，git 不可用时自动降级），并通过 `rollupOptions.input` 配置多页构建（`index.html` + `settings.html`）；CI 的 checkout 需 `fetch-depth: 0` 才能取到 tag。
 - **依赖**：`bootstrap`（固定 `6.0.0-alpha.2`）、`bootstrap-icons`、`@floating-ui/dom`；Vite 处理 ESM 导入。Bootstrap 6 为纯 ESM，且不再需要 `@popperjs/core`（已由 `@floating-ui/dom` 取代）。
 
 ## 关键实现细节
-- **设置持久化**：`settings.js` 管理所有配置（System Prompt、User Prompt、主题等）及 API 配置；`provider` 保存当前提供商 ID，`providerConfigs` 按提供商保存 BASE URL、路径、密钥和模型，`customProviders` 保存自定义提供商定义。
-- **设置自动保存**：`settings-page.js` 监听表单各控件的 `input`/`change` 事件，改动即调用 `saveSettings()` 写入 localStorage，无保存按钮；`baseUrl` 失焦时校验 URL 格式，切换提供商时回填对应配置。
-- **提供商架构**：`createProvider(format, options)` 按 API 格式返回实例，`PROVIDER_FORMATS` 定义 `openai`、`openai-responses`、`claude` 三种格式；`providers.js` 内置 DeepSeek、Moonshot、GLM、MiniMax、OpenRouter，以及原始厂商 OpenAI、Anthropic。设置页可添加、编辑、删除自定义提供商，格式对话框中的 Gemini 暂不支持。
+- **设置持久化**：`settings.js` 管理所有配置（System Prompt、User Prompt、主题等）及 API 配置；`provider` 保存当前提供商 ID，`providerConfigs` 按提供商保存 BASE URL、路径、密钥、模型、思考档位和模型思考能力，`customProviders` 保存自定义提供商定义。旧版扁平的 `apiUrl`、`apiKey`、`model` 会自动迁入当前提供商，不弹升级提示。
+- **设置自动保存**：`settings-page.js` 监听表单各控件的 `input`/`change` 事件，改动即调用 `saveSettings()` 写入 localStorage，无保存按钮；`baseUrl` 失焦时校验 URL 格式，切换提供商时回填对应配置；选择 medium 及以上思考强度会弹出耗时提示。
+- **提供商架构**：`createProvider(format, options)` 按 API 格式返回实例，`PROVIDER_FORMATS` 定义 `openai`、`openai-responses`、`claude` 三种格式；`providers.js` 内置 DeepSeek、Moonshot、GLM、MiniMax、OpenRouter，以及原始厂商 OpenAI、Anthropic。设置页可添加、编辑名称、编辑格式和删除自定义提供商，格式对话框中的 Gemini 暂不支持；没有官方模型列表的 GLM 会隐藏获取模型列表按钮。
 - **端点地址解析**：`resolveEndpointUrl(baseUrl, path)` 将 BASE URL 与用户填写的接口路径（如 `/chat/completions`）拼接为实际请求地址；模型列表端点由 `getModelsPath(path)` 推导，替换格式对应的端点后缀。
-- **流式翻译**：`translate()` 函数调用 `provider.buildRequest()` 构建请求 → `resolveEndpointUrl()` 解析端点 → `fetch` → `provider.stream()` 流式读取并实时填充译文文本框。
-- **OpenAI 适配器**：构建 Chat Completions 请求体；仅 DeepSeek 预设在请求体附加 `thinking: { type: 'disabled' }` 关闭思考模式（DeepSeek 默认开启），其余 OpenAI 兼容提供商不发送该字段；SSE 解析 `data:` 行 + `[DONE]` 结束。
-- **OpenAI Responses 适配器**：构建 Responses API 请求体（顶层 `instructions`、`input` 数组、`stream: true`、`reasoning: { effort: 'none' }` 关闭思考模式）；SSE 解析 `event:` + `data:` 配对，提取 `response.output_text.delta` 的 `delta`，`response.completed` 结束。
-- **Claude 适配器**：构建 Messages API 请求体（`max_tokens: 4096`，顶层 `system` 字段）；思考模式为 opt-in，不传 `thinking` 字段即关闭；认证使用 `x-api-key` + `anthropic-version`；SSE 解析 `event:` + `data:` 配对格式，提取 `content_block_delta` 中的 `delta.text`。
+- **流式翻译**：`translate()` 函数调用 `provider.buildRequest()` 构建请求 → `resolveEndpointUrl()` 解析端点 → `fetch` → `provider.stream()` 流式读取 `{ type: 'reasoning' | 'text', text }` 事件。
+- **OpenAI 适配器**：构建 Chat Completions 请求体，按提供商 `reasoningStyle` 生成 DeepSeek、Moonshot、GLM、MiniMax、OpenRouter、OpenAI 各自的思考参数；SSE 解析 `data:` 行、`content` 及 `reasoning_content` / `reasoning` / `reasoning_details`，同时产出思考与最终文本事件。
+- **OpenAI Responses 适配器**：构建 Responses API 请求体，按选择发送 `reasoning.effort`，开启思考时附带 `reasoning.summary: 'auto'`；SSE 解析 `event:` + `data:`，提取 `response.output_text.delta`、`response.reasoning_summary_text.delta` 和 `response.reasoning_text.delta`。
+- **Claude 适配器**：构建 Messages API 请求体，按能力发送 adaptive/enabled thinking 与 `output_config.effort`，思考开启时提高 `max_tokens`；SSE 解析 `content_block_delta` 中的 `thinking_delta` 和 `text_delta`。
 - **自动翻译**：`sourceText` 输入与语言选择变化时触发防抖（1 秒），自动执行翻译。
 - **语言交换**：源语言为“自动检测”时阻止交换并弹出提示。
 - **主题切换**：`ui.js` 提供浅色/深色/跟随系统三种选项，`auto` 模式下通过 `matchMedia` 实时响应系统主题变化。
+- **思考过程**：文本和文件翻译先显示思考内容，收到正式译文后替换；思考显示期间禁用复制。翻译结束后可用灯泡按钮在对话框查看。文件翻译会按请求保存全部思考并带序号展示。
+- **模型列表**：元数据只渲染接口实际返回的字段，缺失时不留空位；`reasoning.js` 解析 DeepSeek、OpenRouter、Anthropic 返回的思考档位，并为不返回档位的厂商按文档兜底。
+- **API 测试**：模型页可发送短文本 `Hello` 到当前提供商配置，在对话框显示返回文本或错误信息。
 - **对话框**：`ui.js` 提供通用 `Dialog` 类（v5 的 `Modal` 在 v6 更名）封装 Bootstrap 对话框的 `show()`/`hide()`；具体元素查找与事件绑定由页面负责（如模型列表、提供商管理、重置确认框）。
 
 ## Bootstrap 6 约定（迁移后需遵守）

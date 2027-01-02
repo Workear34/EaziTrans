@@ -1,4 +1,5 @@
 // src/api/index.js
+import { getReasoningInfo } from '../reasoning.js';
 
 function toPositiveNumber(value) {
   if (typeof value === 'boolean' || value === '' || value === null || value === undefined) return null;
@@ -41,46 +42,6 @@ function getContextLength(item) {
   for (const value of candidates) {
     const n = toPositiveNumber(value);
     if (n !== null) return n;
-  }
-  return null;
-}
-
-function supportedFlag(value) {
-  if (typeof value === 'boolean') return value;
-  if (value && typeof value === 'object' && typeof value.supported === 'boolean') return value.supported;
-  return null;
-}
-
-// 三态：true 支持、false 不支持、null 接口未说明
-function getThinkingSupport(item) {
-  for (const value of [
-    item.supports_reasoning, item.support_reasoning, item.supportsReasoning,
-    item.supports_thinking, item.support_thinking, item.supportsThinking
-  ]) {
-    if (typeof value === 'boolean') return value;
-  }
-
-  for (const value of [supportedFlag(item.reasoning), supportedFlag(item.thinking)]) {
-    if (value !== null) return value;
-  }
-
-  const capabilities = item.capabilities;
-  if (Array.isArray(capabilities)) {
-    const names = capabilities.map((value) => typeof value === 'string' ? value.toLowerCase() : '');
-    if (names.includes('reasoning') || names.includes('thinking')) return true;
-  } else if (capabilities && typeof capabilities === 'object') {
-    for (const key of ['reasoning', 'thinking']) {
-      if (key in capabilities) {
-        const value = supportedFlag(capabilities[key]);
-        if (value !== null) return value;
-      }
-    }
-  }
-
-  // OpenRouter 的 supported_parameters 是完整支持参数列表，未列出 reasoning 即不支持
-  if (Array.isArray(item.supported_parameters)) {
-    const params = item.supported_parameters.map((value) => String(value).toLowerCase());
-    return params.includes('reasoning') || params.includes('reasoning_effort') || params.includes('thinking');
   }
   return null;
 }
@@ -155,16 +116,18 @@ export class Provider {
         const id = item?.id;
         if (typeof id !== 'string' || !id) continue;
         if (!models.has(id)) {
-          const name = typeof item.display_name === 'string' && item.display_name
-            ? item.display_name
-            : id;
+          const name = [item.display_name, item.name].find(
+            (value) => typeof value === 'string' && value.trim()
+          )?.trim() || id;
+          const reasoning = getReasoningInfo(item);
           models.set(id, {
             id,
             name,
             vendor: getVendorName(item),
             releasedAt: getReleaseDate(item),
             contextLength: getContextLength(item),
-            thinking: getThinkingSupport(item)
+            thinking: reasoning ? reasoning.supported : null,
+            reasoning
           });
         }
       }

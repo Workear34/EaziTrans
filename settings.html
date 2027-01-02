@@ -116,7 +116,16 @@
                                 <i class="bi bi-list-ul"></i>
                             </button>
                         </div>
-                        <div class="form-text">输入要使用的模型名称，或点击右侧的列表按钮从 API 获取并选择</div>
+                        <button type="button" class="btn-outline theme-secondary btn-sm mt-3" id="testApiBtn">
+                            <i class="bi bi-lightning-charge"></i> 测试 API
+                        </button>
+                        <div class="form-text" id="modelFetchHint">输入要使用的模型名称，或点击右侧的列表按钮从 API 获取并选择</div>
+                    </div>
+
+                    <div class="mb-5 d-none" id="reasoningGroup">
+                        <label class="form-label" for="reasoningEffort">思考强度</label>
+                        <select class="form-control" id="reasoningEffort"></select>
+                        <div class="form-text" id="reasoningHelp"></div>
                     </div>
 
                     <div class="mb-5">
@@ -277,6 +286,30 @@
 
 
 
+    <!-- API 测试结果对话框：v6 使用原生 <dialog> -->
+    <dialog class="dialog" id="apiTestDialog" aria-labelledby="apiTestDialogLabel">
+        <div class="dialog-header">
+            <h5 class="dialog-title" id="apiTestDialogLabel">API 测试</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Close"></button>
+        </div>
+        <div class="dialog-body">
+            <div id="apiTestStatus" class="mb-3"></div>
+            <pre class="thinking-content d-none" id="apiTestResult"></pre>
+        </div>
+    </dialog>
+
+    <!-- 思考强度提示对话框：v6 使用原生 <dialog> -->
+    <dialog class="dialog" id="reasoningWarningDialog" aria-labelledby="reasoningWarningDialogLabel">
+        <div class="dialog-header">
+            <h5 class="dialog-title" id="reasoningWarningDialogLabel">思考强度提示</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Close"></button>
+        </div>
+        <div class="dialog-body" id="reasoningWarningMessage"></div>
+        <div class="dialog-footer">
+            <button type="button" class="btn-solid theme-primary" data-bs-dismiss="dialog">知道了</button>
+        </div>
+    </dialog>
+
     <!-- 提供商 API 格式对话框：v6 使用原生 <dialog> -->
     <dialog class="dialog" id="providerFormatDialog" aria-labelledby="providerFormatDialogLabel">
         <div class="dialog-header">
@@ -284,6 +317,10 @@
             <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Close"></button>
         </div>
         <div class="dialog-body">
+            <label class="form-label" for="providerNameInput">提供商名称</label>
+            <input class="form-control" type="text" id="providerNameInput" maxlength="60"
+                placeholder="留空则自动命名" autocomplete="off">
+            <div class="form-text mb-3">显示在提供商列表中的名称，可随时修改。</div>
             <label class="form-label" for="providerFormatSelect">API 格式</label>
             <select class="form-control" id="providerFormatSelect">
                 <option value="openai">OpenAI (Chat Completions API)</option>

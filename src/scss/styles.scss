@@ -35,6 +35,22 @@
   --btn-close-color: currentcolor;
 }
 
+// 思考过程先显示在译文框，收到正式译文后替换；复制按钮此时不可用
+.translation-area.is-thinking {
+  color: var(--fg-3);
+  font-style: italic;
+}
+
+.thinking-content {
+  margin: 0;
+  max-height: 60vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: inherit;
+  font-size: 0.9rem;
+}
+
 // 原文与译文面板：通过内边距让分隔线与文字保持对称间距
 .translation-pane {
   padding-bottom: var(--card-spacer-y);

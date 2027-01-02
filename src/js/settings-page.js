@@ -4,7 +4,13 @@ import '../scss/styles.scss'
 import Range from 'bootstrap/js/dist/range.js'
 import { settings, loadSettings, saveSettings, resetSettings, DEFAULT_SETTINGS, clampFileChunkChars } from './settings.js';
 import { showToast, setButtonLoading, applyTheme, initThemeListener, Dialog } from './ui.js';
-import { createProvider } from './api/index.js';
+import { createProvider, resolveEndpointUrl } from './api/index.js';
+import {
+  getReasoningEffortOptions,
+  isSlowReasoningEffort,
+  normalizeReasoningEffort,
+  resolveReasoningCapability
+} from './reasoning.js';
 import {
   DEFAULT_PROVIDER_ID,
   DOMESTIC_PROVIDERS,
@@ -14,7 +20,8 @@ import {
   getActiveProvider,
   getProviderById,
   getProviderConfig,
-  getUniqueCustomProviderName
+  getUniqueCustomProviderName,
+  isProviderNameTaken
 } from './providers.js';
 
 // 导入提供商适配器（触发注册）
@@ -55,19 +62,73 @@ function renderProviderOptions(selectedId = settings.provider) {
   select.value = getProviderById(selectedId, settings.customProviders) ? selectedId : settings.provider;
 }
 
+function getCurrentReasoningCapability() {
+  const providerId = settings.provider;
+  const model = document.getElementById('model').value.trim();
+  const raw = settings.providerConfigs[providerId] || {};
+  const storedCapability = raw.reasoningModel === model ? raw.reasoningCapability : null;
+  return resolveReasoningCapability(providerId, model, storedCapability);
+}
+
+function renderReasoningControls() {
+  const group = document.getElementById('reasoningGroup');
+  const select = document.getElementById('reasoningEffort');
+  const capability = getCurrentReasoningCapability();
+  const options = getReasoningEffortOptions(capability);
+
+  if (!options.length) {
+    group.classList.add('d-none');
+    select.replaceChildren();
+    select.value = '';
+    return;
+  }
+
+  const fragment = document.createDocumentFragment();
+  for (const option of options) {
+    const element = document.createElement('option');
+    element.value = option.value;
+    element.textContent = option.label;
+    fragment.appendChild(element);
+  }
+  select.replaceChildren(fragment);
+
+  const raw = settings.providerConfigs[settings.provider] || {};
+  select.value = normalizeReasoningEffort(raw.reasoningEffort, capability);
+  group.classList.remove('d-none');
+
+  if (capability.canDisable === false) {
+    document.getElementById('reasoningHelp').textContent =
+      '该模型不能关闭思考，默认使用最低档；medium 及以上强度可能导致翻译时间明显变长。';
+  } else if (!options.some((option) => option.value === 'off')) {
+    document.getElementById('reasoningHelp').textContent =
+      '该模型未提供关闭选项，默认使用最低档；medium 及以上强度可能导致翻译时间明显变长。';
+  } else if (capability.efforts?.length) {
+    document.getElementById('reasoningHelp').textContent =
+      '默认关闭思考；medium 及以上强度可能导致翻译时间明显变长。';
+  } else {
+    document.getElementById('reasoningHelp').textContent = '默认关闭思考；开启后模型会返回思考过程。';
+  }
+}
+
 function writeProviderFormConfig(config) {
   document.getElementById('baseUrl').value = config.baseUrl;
   document.getElementById('apiPath').value = config.path;
   document.getElementById('apiKey').value = config.apiKey;
   document.getElementById('model').value = config.model;
+  renderReasoningControls();
 }
 
 function readProviderFormConfig() {
+  const model = document.getElementById('model').value.trim();
+  const capability = getCurrentReasoningCapability();
   return {
     baseUrl: document.getElementById('baseUrl').value.trim(),
     path: document.getElementById('apiPath').value.trim(),
     apiKey: document.getElementById('apiKey').value.trim(),
-    model: document.getElementById('model').value.trim()
+    model,
+    reasoningModel: model,
+    reasoningCapability: capability,
+    reasoningEffort: normalizeReasoningEffort(document.getElementById('reasoningEffort').value, capability)
   };
 }
 
@@ -90,6 +151,15 @@ function updateProviderActions() {
   document.getElementById('deleteProviderBtn').classList.toggle('d-none', !editable);
 }
 
+function updateModelFetchControls() {
+  const provider = getProviderById(document.getElementById('provider').value, settings.customProviders);
+  const supported = provider?.supportsModelList !== false;
+  document.getElementById('fetchModelsBtn').classList.toggle('d-none', !supported);
+  document.getElementById('modelFetchHint').textContent = supported
+    ? '输入要使用的模型名称，或点击右侧的列表按钮从 API 获取并选择'
+    : '输入要使用的模型名称';
+}
+
 // 将已加载的设置填充到表单
 function initSettingsForm() {
   const providerId = getActiveProvider(settings).id;
@@ -106,6 +176,7 @@ function initSettingsForm() {
   syncChunkRange();
 
   updateProviderActions();
+  updateModelFetchControls();
   syncChunkControls();
   applyTheme(settings.theme);
 }
@@ -194,24 +265,28 @@ function renderModelList(filter = '') {
       info.appendChild(secondary);
     }
 
-    const meta = document.createElement('span');
-    meta.className = 'small fg-secondary model-meta';
-    const fields = [
-      ['厂商', model.vendor || '未知'],
-      ['发布', model.releasedAt || '未知'],
-      ['上下文', formatContextLength(model.contextLength)],
-      ['思考', model.thinking === null ? '未知' : model.thinking ? '支持' : '不支持']
-    ];
-    for (const [label, value] of fields) {
-      const field = document.createElement('span');
-      field.textContent = `${label}：${value}`;
-      field.title = field.textContent;
-      if (label === '上下文' && model.contextLength) {
-        field.title = `上下文长度：${model.contextLength.toLocaleString('en-US')} tokens`;
-      }
-      meta.appendChild(field);
+    const fields = [];
+    if (model.vendor) fields.push(['厂商', model.vendor]);
+    if (model.releasedAt) fields.push(['发布', model.releasedAt]);
+    if (model.contextLength) fields.push(['上下文', formatContextLength(model.contextLength)]);
+    if (model.thinking !== null && model.thinking !== undefined) {
+      fields.push(['思考', model.thinking ? '支持' : '不支持']);
     }
-    info.appendChild(meta);
+
+    if (fields.length) {
+      const meta = document.createElement('span');
+      meta.className = 'small fg-secondary model-meta';
+      for (const [label, value] of fields) {
+        const field = document.createElement('span');
+        field.textContent = `${label}：${value}`;
+        field.title = field.textContent;
+        if (label === '上下文') {
+          field.title = `上下文长度：${model.contextLength.toLocaleString('en-US')} tokens`;
+        }
+        meta.appendChild(field);
+      }
+      info.appendChild(meta);
+    }
     item.appendChild(info);
 
     if (model.id === currentModel) {
@@ -223,7 +298,14 @@ function renderModelList(filter = '') {
     }
 
     item.addEventListener('click', () => {
+      const providerId = settings.provider;
+      const raw = settings.providerConfigs[providerId] || {};
+      raw.model = model.id;
+      raw.reasoningModel = model.id;
+      raw.reasoningCapability = model.reasoning || null;
+      settings.providerConfigs[providerId] = raw;
       document.getElementById('model').value = model.id;
+      renderReasoningControls();
       collectAndSave();
       modelListDialog.hide();
     });
@@ -277,6 +359,8 @@ async function fetchModelList() {
 // 重置确认对话框
 const resetDialog = new Dialog(document.getElementById('resetDialog'));
 const modelListDialog = new Dialog(document.getElementById('modelListDialog'));
+const apiTestDialog = new Dialog(document.getElementById('apiTestDialog'));
+const reasoningWarningDialog = new Dialog(document.getElementById('reasoningWarningDialog'));
 const providerFormatDialog = new Dialog(document.getElementById('providerFormatDialog'));
 const deleteProviderDialog = new Dialog(document.getElementById('deleteProviderDialog'));
 const resetBtn = document.getElementById('resetSettingsBtn');
@@ -290,6 +374,7 @@ function openAddProviderModal() {
   providerModalMode = 'add';
   editingProviderId = '';
   document.getElementById('providerFormatDialogLabel').textContent = '添加提供商';
+  document.getElementById('providerNameInput').value = '';
   document.getElementById('providerFormatSelect').value = 'openai';
   document.getElementById('saveProviderFormatBtn').textContent = '添加';
   providerFormatDialog.show();
@@ -303,6 +388,7 @@ function openEditProviderModal() {
   providerModalMode = 'edit';
   editingProviderId = provider.id;
   document.getElementById('providerFormatDialogLabel').textContent = '编辑提供商';
+  document.getElementById('providerNameInput').value = provider.name;
   document.getElementById('providerFormatSelect').value = provider.format;
   document.getElementById('saveProviderFormatBtn').textContent = '保存';
   providerFormatDialog.show();
@@ -326,7 +412,11 @@ function saveProviderFormat() {
 
   if (providerModalMode === 'add') {
     saveCurrentProviderForm();
-    const provider = createCustomProvider(format, settings.customProviders);
+    const name = document.getElementById('providerNameInput').value.trim();
+    if (name && isProviderNameTaken(name, settings.customProviders)) {
+      return showToast('提供商名称已存在');
+    }
+    const provider = createCustomProvider(format, settings.customProviders, name);
     settings.customProviders.push(provider);
     settings.providerConfigs[provider.id] = {
       baseUrl: '',
@@ -339,6 +429,7 @@ function saveProviderFormat() {
     writeProviderFormConfig(getProviderConfig(settings, provider.id));
     saveSettings();
     updateProviderActions();
+    updateModelFetchControls();
     providerFormatDialog.hide();
     showToast('已添加提供商');
     return;
@@ -351,11 +442,16 @@ function saveProviderFormat() {
   }
 
   saveCurrentProviderForm();
+  const name = document.getElementById('providerNameInput').value.trim()
+    || getUniqueCustomProviderName(format, settings.customProviders, provider.id);
+  if (isProviderNameTaken(name, settings.customProviders, provider.id)) {
+    return showToast('提供商名称已存在');
+  }
+  provider.name = name;
   if (provider.format !== format) {
     const oldFormat = provider.format;
     const current = getProviderConfig(settings, provider.id);
     provider.format = format;
-    provider.name = getUniqueCustomProviderName(format, settings.customProviders, provider.id);
     settings.providerConfigs[provider.id] = {
       ...current,
       path: nextEndpointPath(current.path, oldFormat, format)
@@ -365,6 +461,7 @@ function saveProviderFormat() {
   }
   saveSettings();
   updateProviderActions();
+  updateModelFetchControls();
   providerFormatDialog.hide();
   showToast('已更新提供商');
 }
@@ -396,8 +493,85 @@ function confirmDeleteProvider() {
   writeProviderFormConfig(getProviderConfig(settings, settings.provider));
   saveSettings();
   updateProviderActions();
+  updateModelFetchControls();
   deleteProviderDialog.hide();
   showToast('已删除提供商');
+}
+
+function showReasoningWarning(effort) {
+  document.getElementById('reasoningWarningMessage').textContent =
+    `已选择「${effort}」思考强度。medium 及以上强度会消耗更多 token，并明显增加翻译等待时间。`;
+  reasoningWarningDialog.show();
+}
+
+async function testApi() {
+  const baseUrl = document.getElementById('baseUrl').value.trim();
+  const path = document.getElementById('apiPath').value.trim();
+  const apiKey = document.getElementById('apiKey').value.trim();
+  const model = document.getElementById('model').value.trim();
+  if (!baseUrl) return showToast('请先填写 BASE URL');
+  if (!path) return showToast('请先填写 API 路径');
+  if (!apiKey) return showToast('请先填写 API 密钥');
+  if (!model) return showToast('请先填写模型名称');
+  try {
+    new URL(baseUrl);
+  } catch {
+    return showToast('BASE URL 格式不正确');
+  }
+
+  const button = document.getElementById('testApiBtn');
+  const status = document.getElementById('apiTestStatus');
+  const result = document.getElementById('apiTestResult');
+  status.textContent = '正在发送短文本测试请求…';
+  result.textContent = '';
+  result.classList.add('d-none');
+  apiTestDialog.show();
+  setButtonLoading(button);
+
+  try {
+    const providerDef = getProviderById(document.getElementById('provider').value, settings.customProviders);
+    if (!providerDef) throw new Error('提供商不存在');
+    const formConfig = readProviderFormConfig();
+    const provider = createProvider(providerDef.format, providerDef.options);
+    const endpointUrl = resolveEndpointUrl(formConfig.baseUrl, formConfig.path);
+    const requestConfig = { ...settings, ...formConfig };
+    const res = await fetch(endpointUrl, provider.buildRequest('Hello', 'en', 'zh-hans', requestConfig));
+
+    if (!res.ok) {
+      let message = `请求失败（HTTP ${res.status}）`;
+      try {
+        const err = await res.json();
+        message = err?.error?.message || err?.message || message;
+      } catch {
+        // 非 JSON 错误体，保留默认提示
+      }
+      throw new Error(message);
+    }
+
+    let content = '';
+    let reasoning = '';
+    for await (const event of provider.stream(res)) {
+      if (event.type === 'text') content += event.text;
+      else if (event.type === 'reasoning') reasoning += event.text;
+    }
+
+    if (content.trim()) {
+      status.textContent = 'API 正常，模型返回：';
+      result.textContent = content.trim();
+      result.classList.remove('d-none');
+    } else if (reasoning) {
+      status.textContent = 'API 正常，但模型只返回了思考内容，没有返回译文。';
+    } else {
+      status.textContent = 'API 正常，但模型没有返回文本。';
+    }
+  } catch (e) {
+    console.error(e);
+    status.textContent = '测试失败：';
+    result.textContent = e.message || String(e);
+    result.classList.remove('d-none');
+  } finally {
+    setButtonLoading(button, false);
+  }
 }
 
 // 将所有设置恢复为默认并回填表单
@@ -451,6 +625,12 @@ function bindEvents() {
 
   document.getElementById('fileChunkChars').addEventListener('input', () => syncChunkRangeFill());
 
+  document.getElementById('model').addEventListener('input', renderReasoningControls);
+  document.getElementById('reasoningEffort').addEventListener('change', (e) => {
+    if (isSlowReasoningEffort(e.target.value)) showReasoningWarning(e.target.value);
+    collectAndSave();
+  });
+
   // 切换提供商时保存当前表单，并回填目标提供商自己的配置
   document.getElementById('provider').addEventListener('change', () => {
     saveCurrentProviderForm();
@@ -459,6 +639,7 @@ function bindEvents() {
     writeProviderFormConfig(getProviderConfig(settings, providerId));
     saveSettings();
     updateProviderActions();
+    updateModelFetchControls();
     showToast('设置已保存');
   });
 
@@ -475,6 +656,7 @@ function bindEvents() {
 
   // 从 API 获取模型列表并在对话框中展示
   document.getElementById('fetchModelsBtn').addEventListener('click', fetchModelList);
+  document.getElementById('testApiBtn').addEventListener('click', testApi);
   document.getElementById('modelSearch').addEventListener('input', (e) => renderModelList(e.target.value));
 
   // 添加、编辑和删除自定义提供商

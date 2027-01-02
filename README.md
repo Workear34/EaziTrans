@@ -27,6 +27,8 @@ https://workear34.github.io/EaziTrans/
 - 支持自动识别语言和多种语言互译
 - 内置 DeepSeek、Moonshot、GLM、MiniMax、OpenRouter，兼容 OpenAI Chat Completions API、OpenAI Responses API 和 Anthropic API 协议
 - 支持按提供商分别保存配置，支持添加自定义提供商
+- 支持设置模型思考强度，并在文本和文件翻译中展示思考过程
+- 模型页支持测试 API 连通性
 - Bootstrap 带来的简洁美观的响应式界面
 - Prompt 自定义功能
 - 界面交互简单易用

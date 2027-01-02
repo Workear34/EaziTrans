@@ -12,6 +12,21 @@ export class ClaudeProvider extends Provider {
     };
   }
 
+  applyReasoning(body, config) {
+    const effort = config.reasoningEffort;
+    if (!effort || effort === 'off') return;
+
+    const modes = config.reasoningCapability?.thinkingModes || [];
+    if (modes.includes('adaptive')) {
+      body.thinking = { type: 'adaptive' };
+    } else if (modes.includes('enabled')) {
+      body.thinking = { type: 'enabled', budget_tokens: 4096 };
+    }
+
+    if (effort !== 'on') body.output_config = { effort };
+    if (body.thinking) body.max_tokens = 16384;
+  }
+
   buildRequest(text, srcLang, tgtLang, config) {
     const sourceLang = langMap[srcLang] || srcLang;
     const targetLang = langMap[tgtLang] || tgtLang;
@@ -34,6 +49,7 @@ export class ClaudeProvider extends Provider {
       ],
       stream: true
     };
+    this.applyReasoning(body, config);
 
     return {
       method: 'POST',
@@ -71,7 +87,9 @@ export class ClaudeProvider extends Provider {
 
             if (currentEvent === 'content_block_delta') {
               if (json.delta?.type === 'text_delta' && json.delta.text) {
-                yield json.delta.text;
+                yield { type: 'text', text: json.delta.text };
+              } else if (json.delta?.type === 'thinking_delta' && json.delta.thinking) {
+                yield { type: 'reasoning', text: json.delta.thinking };
               }
             } else if (currentEvent === 'message_stop') {
               return;
