@@ -130,9 +130,6 @@ export class Provider {
 
     // 最多翻 100 页，避免异常 API 返回重复游标时陷入死循环
     for (let page = 0; page < 100; page++) {
-      // 严格限流时，翻页请求之间至少间隔 20 秒，避免连续请求触发 429
-      if (page > 0) await new Promise((resolve) => setTimeout(resolve, 20000));
-
       const response = await fetch(this.getModelsUrl(config, after), {
         headers: this.getHeaders(config)
       });
