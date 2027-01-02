@@ -6,6 +6,7 @@ import { settings, loadSettings, saveSettings, resetSettings, DEFAULT_SETTINGS, 
 import { showToast, setButtonLoading, applyTheme, initThemeListener, Dialog } from './ui.js';
 import { createProvider, resolveEndpointUrl } from './api/index.js';
 import {
+  getReasoningEffortLabel,
   getReasoningEffortOptions,
   isSlowReasoningEffort,
   normalizeReasoningEffort,
@@ -20,8 +21,10 @@ import {
   getActiveProvider,
   getProviderById,
   getProviderConfig,
+  getProviderRequestFormat,
   getUniqueCustomProviderName,
-  isProviderNameTaken
+  isProviderNameTaken,
+  supportsResponsesApiOption
 } from './providers.js';
 
 // 导入提供商适配器（触发注册）
@@ -98,16 +101,26 @@ function renderReasoningControls() {
 
   if (capability.canDisable === false) {
     document.getElementById('reasoningHelp').textContent =
-      '该模型不能关闭思考，默认使用最低档；medium 及以上强度可能导致翻译时间明显变长。';
+      '该模型不能关闭思考，默认使用最低档；中及以上强度可能导致翻译时间明显变长。';
   } else if (!options.some((option) => option.value === 'off')) {
     document.getElementById('reasoningHelp').textContent =
-      '该模型未提供关闭选项，默认使用最低档；medium 及以上强度可能导致翻译时间明显变长。';
+      '该模型未提供关闭选项，默认使用最低档；中及以上强度可能导致翻译时间明显变长。';
   } else if (capability.efforts?.length) {
     document.getElementById('reasoningHelp').textContent =
-      '默认关闭思考；medium 及以上强度可能导致翻译时间明显变长。';
+      '默认关闭思考；中及以上强度可能导致翻译时间明显变长。';
   } else {
     document.getElementById('reasoningHelp').textContent = '默认关闭思考；开启后模型会返回思考过程。';
   }
+}
+
+function updateResponsesApiControls() {
+  const provider = getProviderById(
+    document.getElementById('provider').value,
+    settings.customProviders
+  );
+  const supported = supportsResponsesApiOption(provider);
+  document.getElementById('responsesApiGroup').classList.toggle('d-none', !supported);
+  if (!supported) document.getElementById('useResponsesApi').checked = false;
 }
 
 function writeProviderFormConfig(config) {
@@ -115,7 +128,9 @@ function writeProviderFormConfig(config) {
   document.getElementById('apiPath').value = config.path;
   document.getElementById('apiKey').value = config.apiKey;
   document.getElementById('model').value = config.model;
+  document.getElementById('useResponsesApi').checked = config.useResponsesApi === true;
   renderReasoningControls();
+  updateResponsesApiControls();
 }
 
 function readProviderFormConfig() {
@@ -128,7 +143,8 @@ function readProviderFormConfig() {
     model,
     reasoningModel: model,
     reasoningCapability: capability,
-    reasoningEffort: normalizeReasoningEffort(document.getElementById('reasoningEffort').value, capability)
+    reasoningEffort: normalizeReasoningEffort(document.getElementById('reasoningEffort').value, capability),
+    useResponsesApi: document.getElementById('useResponsesApi').checked
   };
 }
 
@@ -339,7 +355,12 @@ async function fetchModelList() {
       settings.customProviders
     );
     if (!providerDef) throw new Error('提供商不存在');
-    const provider = createProvider(providerDef.format, providerDef.options);
+    const provider = createProvider(
+      getProviderRequestFormat(providerDef, {
+        useResponsesApi: document.getElementById('useResponsesApi').checked
+      }),
+      providerDef.options
+    );
     const models = await provider.listModels({ baseUrl, path, apiKey });
     if (!models.length) return showToast('API 未返回可用模型');
 
@@ -422,7 +443,8 @@ function saveProviderFormat() {
       baseUrl: '',
       path: PROVIDER_FORMATS[format].defaultPath,
       apiKey: '',
-      model: ''
+      model: '',
+      useResponsesApi: false
     };
     settings.provider = provider.id;
     renderProviderOptions(provider.id);
@@ -454,6 +476,7 @@ function saveProviderFormat() {
     provider.format = format;
     settings.providerConfigs[provider.id] = {
       ...current,
+      useResponsesApi: false,
       path: nextEndpointPath(current.path, oldFormat, format)
     };
     renderProviderOptions(provider.id);
@@ -500,7 +523,7 @@ function confirmDeleteProvider() {
 
 function showReasoningWarning(effort) {
   document.getElementById('reasoningWarningMessage').textContent =
-    `已选择「${effort}」思考强度。medium 及以上强度会消耗更多 token，并明显增加翻译等待时间。`;
+    `已选择「${getReasoningEffortLabel(effort)}」思考强度。中及以上强度会消耗更多 token，并明显增加翻译等待时间。`;
   reasoningWarningDialog.show();
 }
 
@@ -532,7 +555,7 @@ async function testApi() {
     const providerDef = getProviderById(document.getElementById('provider').value, settings.customProviders);
     if (!providerDef) throw new Error('提供商不存在');
     const formConfig = readProviderFormConfig();
-    const provider = createProvider(providerDef.format, providerDef.options);
+    const provider = createProvider(getProviderRequestFormat(providerDef, formConfig), providerDef.options);
     const endpointUrl = resolveEndpointUrl(formConfig.baseUrl, formConfig.path);
     const requestConfig = { ...settings, ...formConfig };
     const res = await fetch(endpointUrl, provider.buildRequest('Hello', 'en', 'zh-hans', requestConfig));
@@ -582,6 +605,16 @@ function resetForm() {
   showToast('已重置所有设置');
 }
 
+// 只替换标准端点后缀；自定义路径保持不动，由用户自行确认
+function switchEndpointForResponsesApi(path, enabled) {
+  const current = String(path || '').trim();
+  const fromSuffix = enabled ? '/chat/completions' : '/responses';
+  const toSuffix = enabled ? '/responses' : '/chat/completions';
+  if (!current) return toSuffix;
+  if (current.endsWith(fromSuffix)) return current.slice(0, -fromSuffix.length) + toSuffix;
+  return current;
+}
+
 function bindEvents() {
   // 防止表单内按 Enter 触发默认提交导致页面刷新
   document.querySelectorAll('form').forEach((form) => {
@@ -628,6 +661,18 @@ function bindEvents() {
   document.getElementById('model').addEventListener('input', renderReasoningControls);
   document.getElementById('reasoningEffort').addEventListener('change', (e) => {
     if (isSlowReasoningEffort(e.target.value)) showReasoningWarning(e.target.value);
+    collectAndSave();
+  });
+  document.getElementById('useResponsesApi').addEventListener('change', (e) => {
+    const pathInput = document.getElementById('apiPath');
+    const before = pathInput.value.trim();
+    const after = switchEndpointForResponsesApi(before, e.target.checked);
+    pathInput.value = after;
+    pathInput.placeholder = e.target.checked ? '/responses' : '/chat/completions';
+    const expectedSuffix = e.target.checked ? '/responses' : '/chat/completions';
+    if (before && after === before && !before.endsWith(expectedSuffix)) {
+      showToast('请确认 API 路径与所选 API 类型匹配');
+    }
     collectAndSave();
   });
 

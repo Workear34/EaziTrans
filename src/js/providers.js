@@ -109,6 +109,18 @@ export function getProviderById(id, customProviders = []) {
     || null;
 }
 
+// 非原始提供商当前为 OpenAI Chat 格式时，可单独选择改用 Responses API
+export function supportsResponsesApiOption(provider) {
+  if (!provider || provider.format !== 'openai') return false;
+  return !ORIGINAL_PROVIDERS.some((item) => item.id === provider.id);
+}
+
+// 将提供商格式和每个提供商的 Responses 开关合并为实际请求格式
+export function getProviderRequestFormat(provider, config = null) {
+  if (provider?.format === 'openai' && config?.useResponsesApi === true) return 'openai-responses';
+  return provider?.format;
+}
+
 export function getActiveProvider(settings) {
   const customProviders = Array.isArray(settings.customProviders) ? settings.customProviders : [];
   return getProviderById(settings.provider, customProviders)
@@ -124,7 +136,8 @@ export function getProviderDefaultConfig(provider) {
     model: '',
     reasoningModel: '',
     reasoningCapability: null,
-    reasoningEffort: ''
+    reasoningEffort: '',
+    useResponsesApi: false
   };
 }
 
@@ -148,7 +161,8 @@ export function getProviderConfig(settings, providerId = settings.provider) {
     model,
     reasoningModel: model,
     reasoningCapability,
-    reasoningEffort
+    reasoningEffort,
+    useResponsesApi: saved.useResponsesApi === true
   };
 }
 

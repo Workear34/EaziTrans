@@ -97,6 +97,16 @@
                         </div>
                     </div>
 
+                    <div class="mb-5 d-none" id="responsesApiGroup">
+                        <div class="form-field">
+                            <div class="switch">
+                                <input type="checkbox" role="switch" id="useResponsesApi">
+                            </div>
+                            <label for="useResponsesApi">使用 Responses API</label>
+                        </div>
+                        <div class="form-text">新一代 API 格式，但很多提供商并不支持，建议必要时再开启。开启后 API 路径会改用 /responses。</div>
+                    </div>
+
                     <div class="mb-5">
                         <label class="form-label">API 密钥</label>
                         <input class="form-control" type="password" id="apiKey" placeholder="请输入 API 密钥">
@@ -113,7 +123,7 @@
                             <input class="form-control min-w-0" type="text" id="model" placeholder="请输入模型名称">
                             <button class="btn-outline theme-secondary" type="button" id="fetchModelsBtn"
                                 aria-label="获取模型列表" title="获取模型列表">
-                                <i class="bi bi-list-ul"></i>
+                                <i class="bi bi-cloud-arrow-down"></i>
                             </button>
                         </div>
                         <button type="button" class="btn-outline theme-secondary btn-sm mt-3" id="testApiBtn">

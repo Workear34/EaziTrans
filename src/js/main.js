@@ -4,7 +4,7 @@ import '../scss/styles.scss'
 // Bootstrap 的组件与数据 API 由 ui.js 统一按需注册（Tab、Drawer、Toast、Dialog）
 
 import { settings, loadSettings } from './settings.js';
-import { getActiveProvider, getActiveProviderConfig } from './providers.js';
+import { getActiveProvider, getActiveProviderConfig, getProviderRequestFormat } from './providers.js';
 import { createProvider, resolveEndpointUrl } from './api/index.js';
 import { initFileTab } from './file-tab.js';
 import {
@@ -121,7 +121,7 @@ async function translate() {
   let hasFinalText = false;
 
   try {
-    const provider = createProvider(providerDef.format, providerDef.options);
+    const provider = createProvider(getProviderRequestFormat(providerDef, apiConfig), providerDef.options);
     const endpointUrl = resolveEndpointUrl(apiConfig.baseUrl, apiConfig.path);
     const requestConfig = { ...settings, ...apiConfig };
     const res = await fetch(endpointUrl, provider.buildRequest(srcText, srcLang, tgtLang, requestConfig));

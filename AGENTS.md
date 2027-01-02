@@ -57,9 +57,9 @@ settings.html        — 设置页 UI 布局
 - **依赖**：`bootstrap`（固定 `6.0.0-alpha.2`）、`bootstrap-icons`、`@floating-ui/dom`；Vite 处理 ESM 导入。Bootstrap 6 为纯 ESM，且不再需要 `@popperjs/core`（已由 `@floating-ui/dom` 取代）。
 
 ## 关键实现细节
-- **设置持久化**：`settings.js` 管理所有配置（System Prompt、User Prompt、主题等）及 API 配置；`provider` 保存当前提供商 ID，`providerConfigs` 按提供商保存 BASE URL、路径、密钥、模型、思考档位和模型思考能力，`customProviders` 保存自定义提供商定义。旧版扁平的 `apiUrl`、`apiKey`、`model` 会自动迁入当前提供商，不弹升级提示。
-- **设置自动保存**：`settings-page.js` 监听表单各控件的 `input`/`change` 事件，改动即调用 `saveSettings()` 写入 localStorage，无保存按钮；`baseUrl` 失焦时校验 URL 格式，切换提供商时回填对应配置；选择 medium 及以上思考强度会弹出耗时提示。
-- **提供商架构**：`createProvider(format, options)` 按 API 格式返回实例，`PROVIDER_FORMATS` 定义 `openai`、`openai-responses`、`claude` 三种格式；`providers.js` 内置 DeepSeek、Moonshot、GLM、MiniMax、OpenRouter，以及原始厂商 OpenAI、Anthropic。设置页可添加、编辑名称、编辑格式和删除自定义提供商，格式对话框中的 Gemini 暂不支持；没有官方模型列表的 GLM 会隐藏获取模型列表按钮。
+- **设置持久化**：`settings.js` 管理所有配置（System Prompt、User Prompt、主题等）及 API 配置；`provider` 保存当前提供商 ID，`providerConfigs` 按提供商保存 BASE URL、路径、密钥、模型、思考档位、模型思考能力和 Responses API 开关，`customProviders` 保存自定义提供商定义。旧版扁平的 `apiUrl`、`apiKey`、`model` 会自动迁入当前提供商，不弹升级提示。
+- **设置自动保存**：`settings-page.js` 监听表单各控件的 `input`/`change` 事件，改动即调用 `saveSettings()` 写入 localStorage，无保存按钮；`baseUrl` 失焦时校验 URL 格式，切换提供商时回填对应配置；选择中及以上思考强度会弹出耗时提示。
+- **提供商架构**：`createProvider(format, options)` 按 API 格式返回实例，`PROVIDER_FORMATS` 定义 `openai`、`openai-responses`、`claude` 三种格式；`providers.js` 内置 DeepSeek、Moonshot、GLM、MiniMax、OpenRouter，以及原始厂商 OpenAI、Anthropic。设置页可添加、编辑名称、编辑格式和删除自定义提供商，格式对话框中的 Gemini 暂不支持；没有官方模型列表的 GLM 会隐藏获取模型列表按钮。非原始提供商当前为 OpenAI Chat 格式时，可在表单中勾选「使用 Responses API」，请求改用 Responses 适配器和 `/responses` 路径；自定义提供商也可直接在格式中选择 Responses。
 - **端点地址解析**：`resolveEndpointUrl(baseUrl, path)` 将 BASE URL 与用户填写的接口路径（如 `/chat/completions`）拼接为实际请求地址；模型列表端点由 `getModelsPath(path)` 推导，替换格式对应的端点后缀。
 - **流式翻译**：`translate()` 函数调用 `provider.buildRequest()` 构建请求 → `resolveEndpointUrl()` 解析端点 → `fetch` → `provider.stream()` 流式读取 `{ type: 'reasoning' | 'text', text }` 事件。
 - **OpenAI 适配器**：构建 Chat Completions 请求体，按提供商 `reasoningStyle` 生成 DeepSeek、Moonshot、GLM、MiniMax、OpenRouter、OpenAI 各自的思考参数；SSE 解析 `data:` 行、`content` 及 `reasoning_content` / `reasoning` / `reasoning_details`，同时产出思考与最终文本事件。

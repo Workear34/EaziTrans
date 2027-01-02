@@ -10,13 +10,19 @@ const EFFORT_RANK = {
 };
 
 const EFFORT_LABELS = {
-  minimal: 'minimal',
-  low: 'low',
-  medium: 'medium',
-  high: 'high',
-  xhigh: 'xhigh',
-  max: 'max'
+  minimal: '最低',
+  low: '低',
+  medium: '中',
+  high: '高',
+  xhigh: '超高',
+  max: '最高'
 };
+
+export function getReasoningEffortLabel(value) {
+  if (value === 'off') return '关闭';
+  if (value === 'on') return '开启';
+  return EFFORT_LABELS[value] || value;
+}
 
 function supportValue(value) {
   if (typeof value === 'boolean') return value;
@@ -322,12 +328,12 @@ export function getReasoningEffortOptions(capability) {
 
   const options = [];
   if (capability.canDisable === true) {
-    options.push({ value: 'off', label: '关闭' });
+    options.push({ value: 'off', label: getReasoningEffortLabel('off') });
   }
 
   if (capability.efforts?.length) {
     for (const effort of capability.efforts) {
-      options.push({ value: effort, label: EFFORT_LABELS[effort] || effort });
+      options.push({ value: effort, label: getReasoningEffortLabel(effort) });
     }
   } else if (capability.canDisable === true) {
     options.push({ value: 'on', label: '开启（默认）' });
