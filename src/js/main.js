@@ -5,7 +5,7 @@ import '../scss/styles.scss'
 import * as bootstrap from 'bootstrap'
 
 import { settings, loadSettings } from './settings.js';
-import { getActiveProvider, getActiveProviderConfig } from './providers.js';
+import { getActiveProvider, getActiveProviderConfig, getProviderRequestFormat } from './providers.js';
 import { createProvider, resolveEndpointUrl } from './api/index.js';
 import { initFileTab } from './file-tab.js';
 import {
@@ -122,7 +122,7 @@ async function translate() {
   let hasFinalText = false;
 
   try {
-    const provider = createProvider(providerDef.format, providerDef.options);
+    const provider = createProvider(getProviderRequestFormat(providerDef, apiConfig), providerDef.options);
     const endpointUrl = resolveEndpointUrl(apiConfig.baseUrl, apiConfig.path);
     const requestConfig = { ...settings, ...apiConfig };
     const res = await fetch(endpointUrl, provider.buildRequest(srcText, srcLang, tgtLang, requestConfig));

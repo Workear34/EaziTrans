@@ -1,5 +1,5 @@
 import { settings } from './settings.js';
-import { getActiveProvider, getActiveProviderConfig } from './providers.js';
+import { getActiveProvider, getActiveProviderConfig, getProviderRequestFormat } from './providers.js';
 import { createProvider, resolveEndpointUrl } from './api/index.js';
 import { showToast, setButtonLoading, copyText, Modal } from './ui.js';
 import { decodeBuffer, ENCODINGS, DEFAULT_ENCODING } from './file/decode.js';
@@ -360,7 +360,7 @@ function cancelTranslation() {
 async function translateOnce(text, srcLang, tgtLang, signal, callbacks = {}) {
   const providerDef = getActiveProvider(settings);
   const apiConfig = getActiveProviderConfig(settings);
-  const provider = createProvider(providerDef.format, providerDef.options);
+  const provider = createProvider(getProviderRequestFormat(providerDef, apiConfig), providerDef.options);
   const endpointUrl = resolveEndpointUrl(apiConfig.baseUrl, apiConfig.path);
   const init = provider.buildRequest(text, srcLang, tgtLang, { ...settings, ...apiConfig });
 
