@@ -125,3 +125,13 @@ $bootstrap-icons-font-dir: "bootstrap-icons/font/fonts";
     white-space: nowrap;
   }
 }
+
+// 模型 ID 徽章：允许长 ID 换行，避免在窄屏中溢出
+.model-id-badge {
+  display: inline-block;
+  max-width: 100%;
+  margin-top: 0.25rem;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

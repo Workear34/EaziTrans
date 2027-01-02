@@ -252,14 +252,14 @@ function renderModelList(filter = '') {
     info.className = 'flex-grow-1 min-w-0';
     const primary = document.createElement('span');
     primary.className = 'd-block text-break';
-    primary.textContent = model.id;
+    primary.textContent = model.name;
     info.appendChild(primary);
 
-    if (model.name !== model.id) {
-      const secondary = document.createElement('small');
-      secondary.className = 'd-block text-body-secondary text-break';
-      secondary.textContent = model.name;
-      info.appendChild(secondary);
+    if (model.name && model.name !== model.id) {
+      const idBadge = document.createElement('span');
+      idBadge.className = 'badge bg-primary-subtle text-primary-emphasis border border-primary-subtle model-id-badge';
+      idBadge.textContent = model.id;
+      info.appendChild(idBadge);
     }
 
     const fields = [];
