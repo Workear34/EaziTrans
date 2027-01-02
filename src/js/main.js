@@ -75,6 +75,7 @@ function swapLanguages() {
   const tmpText = sourceText.value;
   sourceText.value = targetText.value;
   targetText.value = tmpText;
+  resetReasoningDisplay();
   refreshCharCount('sourceText', 'targetText');
   updateTranslateBtnState();
 }
@@ -165,6 +166,7 @@ async function translate() {
         refreshCharCount('targetText');
       }
     }
+    if (!hasFinalText) showToast('模型未返回译文');
     if (settings.autoCopy && hasFinalText) copyResult();
   } catch (e) {
     // 控制台输出错误

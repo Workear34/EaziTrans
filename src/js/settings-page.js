@@ -95,9 +95,12 @@ function renderReasoningControls() {
   select.value = normalizeReasoningEffort(raw.reasoningEffort, capability);
   group.classList.remove('d-none');
 
-  if (capability.canDisable === false || !options.some((option) => option.value === 'off')) {
+  if (capability.canDisable === false) {
     document.getElementById('reasoningHelp').textContent =
       '该模型不能关闭思考，默认使用最低档；medium 及以上强度可能导致翻译时间明显变长。';
+  } else if (!options.some((option) => option.value === 'off')) {
+    document.getElementById('reasoningHelp').textContent =
+      '该模型未提供关闭选项，默认使用最低档；medium 及以上强度可能导致翻译时间明显变长。';
   } else if (capability.efforts?.length) {
     document.getElementById('reasoningHelp').textContent =
       '默认关闭思考；medium 及以上强度可能导致翻译时间明显变长。';

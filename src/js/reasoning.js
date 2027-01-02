@@ -120,6 +120,7 @@ export function getReasoningInfo(item) {
     const reasoning = item.reasoning;
     if (
       Array.isArray(reasoning.supported_efforts)
+      || 'supported_efforts' in reasoning
       || typeof reasoning.mandatory === 'boolean'
       || typeof reasoning.default_enabled === 'boolean'
       || typeof reasoning.supported === 'boolean'
@@ -127,11 +128,14 @@ export function getReasoningInfo(item) {
       if (reasoning.supported === false) {
         return makeCapability({ supported: false });
       }
-      const mandatory = typeof reasoning.mandatory === 'boolean' ? reasoning.mandatory : null;
-      const canDisable = mandatory === true ? false : (mandatory === false ? true : null);
+      const mandatory = reasoning.mandatory === true;
+      const canDisable = !mandatory;
+      const efforts = reasoning.supported_efforts === null
+        ? ['minimal', 'low', 'medium', 'high', 'xhigh', 'max']
+        : reasoning.supported_efforts;
       return makeCapability({
         supported: true,
-        efforts: reasoning.supported_efforts,
+        efforts,
         defaultEffort: reasoning.default_effort,
         canDisable,
         mandatory
