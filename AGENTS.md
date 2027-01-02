@@ -37,6 +37,7 @@ src/
     main.js          — 翻译页入口：初始化、事件绑定、翻译调度
     settings-page.js — 设置页入口：表单回填、改动即自动保存
     settings.js      — 设置管理（localStorage 读写、语言映射）
+    providers.js     — 提供商目录、API 格式定义、按提供商读取配置
     ui.js            — DOM 交互（Toast、模态框、主题切换、loading、复制）
     api/
       index.js       — Provider 基类 + 工厂函数 + 端点地址解析
@@ -49,24 +50,24 @@ settings.html        — 设置页 UI 布局
 ```
 
 ## 架构要点
-- **双入口**：`index.html` → `src/js/main.js`（翻译页），`settings.html` → `src/js/settings-page.js`（设置页）。两页共用 `settings.js`、`ui.js` 与 `api/` 模块。
-- **模块化**：`main.js` 仅负责翻译页编排，具体逻辑委托给各模块。`api/index.js` 定义 `Provider` 基类（`buildRequest` + `async *stream` + `static endpointPath`），各适配器继承后注册到工厂。
+- **双入口**：`index.html` → `src/js/main.js`（翻译页），`settings.html` → `src/js/settings-page.js`（设置页）。两页共用 `settings.js`、`providers.js`、`ui.js` 与 `api/` 模块。
+- **模块化**：`main.js` 仅负责翻译页编排，具体逻辑委托给各模块。`api/index.js` 定义 `Provider` 基类（`buildRequest` + `async *stream`），各适配器继承后注册到工厂；`providers.js` 管理内置/自定义提供商与 API 格式。
 - **构建配置**：`vite.config.js` 通过 `define` 注入 `__APP_VERSION__`、`__GIT_COUNT__`、`__GIT_COMMIT__`、`__GIT_DATE__`（分别由 `git describe --tags --long`、`git rev-parse --short`、`git log -1 --format=%cs` 读取，git 不可用时自动降级），并通过 `rollupOptions.input` 配置多页构建（`index.html` + `settings.html`）；CI 的 checkout 需 `fetch-depth: 0` 才能取到 tag。
 - **依赖**：`bootstrap`、`bootstrap-icons`、`@popperjs/core`；Vite 处理 ESM 导入。
 
 ## 关键实现细节
-- **设置持久化**：`settings.js` 管理所有配置（API 地址、密钥、模型、System Prompt、User Prompt、主题、提供商），通过 `localStorage` 读写，新增 `provider` key。
-- **设置自动保存**：`settings-page.js` 监听表单各控件的 `input`/`change` 事件，改动即调用 `saveSettings()` 写入 localStorage，无保存按钮；`apiUrl` 失焦时校验 URL 格式。
-- **提供商架构**：`createProvider(name)` 工厂函数返回对应实例，新增提供商只需新建 `api/xxx.js` 实现 `Provider` 接口并注册。当前支持 `openai`、`openai-responses` 和 `claude`。
-- **端点地址解析**：`resolveEndpointUrl(baseUrl, path)` 将用户配置的 API 基础地址（如 `https://api.example.com`）与提供商 `endpointPath`（`/chat/completions`、`/responses`、`/v1/messages`）拼接为实际请求地址；末尾斜杠归一化，若地址已含完整路径则原样使用。
+- **设置持久化**：`settings.js` 管理所有配置（System Prompt、User Prompt、主题等）及 API 配置；`provider` 保存当前提供商 ID，`providerConfigs` 按提供商保存 BASE URL、路径、密钥和模型，`customProviders` 保存自定义提供商定义。
+- **设置自动保存**：`settings-page.js` 监听表单各控件的 `input`/`change` 事件，改动即调用 `saveSettings()` 写入 localStorage，无保存按钮；`baseUrl` 失焦时校验 URL 格式，切换提供商时回填对应配置。
+- **提供商架构**：`createProvider(format, options)` 按 API 格式返回实例，`PROVIDER_FORMATS` 定义 `openai`、`openai-responses`、`claude` 三种格式；`providers.js` 内置 DeepSeek、Moonshot、GLM、MiniMax、OpenRouter，以及原始厂商 OpenAI、Anthropic。设置页可添加、编辑、删除自定义提供商，格式对话框中的 Gemini 暂不支持。
+- **端点地址解析**：`resolveEndpointUrl(baseUrl, path)` 将 BASE URL 与用户填写的接口路径（如 `/chat/completions`）拼接为实际请求地址；模型列表端点由 `getModelsPath(path)` 推导，替换格式对应的端点后缀。
 - **流式翻译**：`translate()` 函数调用 `provider.buildRequest()` 构建请求 → `resolveEndpointUrl()` 解析端点 → `fetch` → `provider.stream()` 流式读取并实时填充译文文本框。
-- **OpenAI 适配器**：构建 Chat Completions 请求体；附加 `thinking: { type: 'disabled' }` 显式关闭思考模式（DeepSeek v4 默认开启）；SSE 解析 `data:` 行 + `[DONE]` 结束。
+- **OpenAI 适配器**：构建 Chat Completions 请求体；仅 DeepSeek 预设在请求体附加 `thinking: { type: 'disabled' }` 关闭思考模式（DeepSeek 默认开启），其余 OpenAI 兼容提供商不发送该字段；SSE 解析 `data:` 行 + `[DONE]` 结束。
 - **OpenAI Responses 适配器**：构建 Responses API 请求体（顶层 `instructions`、`input` 数组、`stream: true`、`reasoning: { effort: 'none' }` 关闭思考模式）；SSE 解析 `event:` + `data:` 配对，提取 `response.output_text.delta` 的 `delta`，`response.completed` 结束。
 - **Claude 适配器**：构建 Messages API 请求体（`max_tokens: 4096`，顶层 `system` 字段）；思考模式为 opt-in，不传 `thinking` 字段即关闭；认证使用 `x-api-key` + `anthropic-version`；SSE 解析 `event:` + `data:` 配对格式，提取 `content_block_delta` 中的 `delta.text`。
 - **自动翻译**：`sourceText` 输入与语言选择变化时触发防抖（1 秒），自动执行翻译。
 - **语言交换**：源语言为“自动检测”时阻止交换并弹出提示。
 - **主题切换**：`ui.js` 提供浅色/深色/跟随系统三种选项，`auto` 模式下通过 `matchMedia` 实时响应系统主题变化。
-- **模态框**：`ui.js` 提供通用 `Modal` 类封装 Bootstrap 模态框的 `show()`/`hide()`；具体元素查找与事件绑定由页面（如 `settings-page.js` 的重置确认框）负责。
+- **模态框**：`ui.js` 提供通用 `Modal` 类封装 Bootstrap 模态框的 `show()`/`hide()`；具体元素查找与事件绑定由页面负责（如模型列表、提供商管理、重置确认框）。
 
 ## 注意事项
 - **实验性项目**：代码注释与 README 均表明处于开发阶段，可能存在问题。
