@@ -2,8 +2,6 @@ import { Provider, registerProvider } from './index.js';
 import { langMap } from '../settings.js';
 
 export class ClaudeProvider extends Provider {
-  static endpointPath = '/v1/messages';
-  static modelsPath = '/v1/models';
   static modelsCursorParam = 'after_id';
   static modelsPageLimit = 1000;
 

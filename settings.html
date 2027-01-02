@@ -56,18 +56,25 @@
                 tabindex="0">
                 <form>
                     <div class="mb-3">
-                        <label class="form-label">API 格式</label>
-                        <select class="form-select" id="provider">
-                            <option value="openai">OpenAI (Chat Completions API)</option>
-                            <option value="openai-responses">OpenAI (Responses API)</option>
-                            <option value="claude">Anthropic Claude</option>
-                        </select>
-                        <div class="form-text">选择要使用的 API 格式</div>
+                        <label class="form-label" for="provider">提供商</label>
+                        <select class="form-select" id="provider"></select>
+                        <div class="form-text">选择要使用的提供商，每个提供商分别保存配置</div>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">API 地址</label>
-                        <input class="form-control" type="text" id="apiUrl" placeholder="https://api.example.com">
-                        <div class="form-text">输入提供商的 API 基础地址（如 https://api.example.com），也可填完整端点地址，<b>此选项为必填项</b>
+                        <div class="form-label">API 地址</div>
+                        <div class="row g-2">
+                            <div class="col-12 col-md-8">
+                                <label class="form-label small" for="baseUrl">BASE URL</label>
+                                <input class="form-control" type="text" id="baseUrl"
+                                    placeholder="https://api.example.com/v1" autocomplete="off">
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label class="form-label small" for="apiPath">路径</label>
+                                <input class="form-control" type="text" id="apiPath"
+                                    placeholder="/chat/completions" autocomplete="off">
+                            </div>
+                        </div>
+                        <div class="form-text">BASE URL 填基础地址，路径填接口路径，两项都会按提供商分别保存，<b>此选项为必填项</b>
                         </div>
                     </div>
 

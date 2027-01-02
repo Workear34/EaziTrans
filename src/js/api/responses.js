@@ -3,8 +3,6 @@ import { Provider, registerProvider } from './index.js';
 import { langMap } from '../settings.js';
 
 export class ResponsesProvider extends Provider {
-  static endpointPath = '/responses';
-
   getHeaders(config) {
     return {
       'Authorization': `Bearer ${config.apiKey}`

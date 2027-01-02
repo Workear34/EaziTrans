@@ -1,3 +1,10 @@
+import {
+  DEFAULT_PROVIDER_ID,
+  getActiveProvider,
+  getProviderById,
+  getProviderDefaultConfig
+} from './providers.js';
+
 // 语言按使用人数排序（Ethnologue 2026 总使用人数）：简体、繁体、英语固定在前三位，其余降序
 export const langMap = {
   auto: '文字本身的语言',
@@ -28,10 +35,9 @@ export const langMap = {
 };
 
 export const DEFAULT_SETTINGS = {
-  provider: 'openai',
-  apiUrl: '',
-  apiKey: '',
-  model: '',
+  provider: DEFAULT_PROVIDER_ID,
+  providerConfigs: {},
+  customProviders: [],
   systemPrompt: `你是专业的翻译引擎。把用户提供的文本从{source_lang}翻译成{target_lang}，只输出译文本身，不要输出解释、注释、原文或任何多余内容。
 
 翻译质量：
@@ -65,11 +71,27 @@ export const DEFAULT_SETTINGS = {
   theme: 'auto'
 };
 
-export const settings = { ...DEFAULT_SETTINGS };
+function cloneValue(value) {
+  return value && typeof value === 'object' ? JSON.parse(JSON.stringify(value)) : value;
+}
 
-const VALID_PROVIDERS = ['openai', 'openai-responses', 'claude'];
+export const settings = {};
+for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
+  settings[key] = cloneValue(value);
+}
+
+function parseJsonSetting(value, fallback) {
+  if (typeof value !== 'string') return fallback;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return fallback;
+  }
+}
+
 const VALID_THEMES = ['auto', 'light', 'dark'];
 const VALID_CHUNK_MODES = ['auto', 'whole'];
+const LEGACY_API_KEYS = ['apiUrl', 'apiKey', 'model'];
 
 // 历史版本的提示词默认值。提示词已重写过一轮，若用户本地存的恰好是这些旧默认值，
 // 就跟着一起升级成新默认值；用户自己改过的不动。
@@ -96,8 +118,14 @@ export function loadSettings() {
     // 存的还是旧默认提示词时，等同于没存，继续用新的默认值
     if ((key === 'systemPrompt' || key === 'promptTemplate') && LEGACY_DEFAULT_PROMPTS.has(value)) continue;
 
-    if (key === 'provider') {
-      settings.provider = VALID_PROVIDERS.includes(value) ? value : DEFAULT_SETTINGS.provider;
+    if (key === 'providerConfigs') {
+      const parsed = parseJsonSetting(value, {});
+      settings.providerConfigs = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } else if (key === 'customProviders') {
+      const parsed = parseJsonSetting(value, []);
+      settings.customProviders = Array.isArray(parsed) ? parsed : [];
+    } else if (key === 'provider') {
+      settings.provider = value;
     } else if (key === 'theme') {
       settings.theme = VALID_THEMES.includes(value) ? value : DEFAULT_SETTINGS.theme;
     } else if (key === 'fileChunkMode') {
@@ -112,17 +140,51 @@ export function loadSettings() {
       settings[key] = value;
     }
   }
+
+  if (!getProviderById(settings.provider, settings.customProviders)) {
+    settings.provider = DEFAULT_PROVIDER_ID;
+  }
+
+  migrateLegacyApiSettings();
+}
+
+// 旧版本把 API 地址、密钥和模型作为全局设置保存。升级后迁到当前提供商名下，
+// 并把 API 地址拆成 BASE URL 与路径。
+function migrateLegacyApiSettings() {
+  const hasLegacy = LEGACY_API_KEYS.some((key) => localStorage.getItem(key) !== null);
+  if (!hasLegacy) return;
+
+  if (localStorage.getItem('providerConfigs') === null) {
+    const provider = getActiveProvider(settings);
+    const defaults = getProviderDefaultConfig(provider);
+    const apiUrl = (localStorage.getItem('apiUrl') || '').trim().replace(/\/+$/, '');
+    const endpointPath = defaults.path;
+    const hasEndpointPath = endpointPath && apiUrl.endsWith(endpointPath);
+    const baseUrl = hasEndpointPath ? apiUrl.slice(0, -endpointPath.length) : apiUrl;
+
+    settings.providerConfigs[provider.id] = {
+      baseUrl,
+      path: hasEndpointPath ? endpointPath : defaults.path,
+      apiKey: localStorage.getItem('apiKey') || '',
+      model: localStorage.getItem('model') || ''
+    };
+    saveSettings();
+  }
+
+  for (const key of LEGACY_API_KEYS) localStorage.removeItem(key);
 }
 
 export function saveSettings() {
   for (const key of Object.keys(DEFAULT_SETTINGS)) {
-    localStorage.setItem(key, settings[key]);
+    const value = settings[key];
+    localStorage.setItem(key, value && typeof value === 'object' ? JSON.stringify(value) : String(value));
   }
 }
 
 export function resetSettings() {
   for (const key of Object.keys(DEFAULT_SETTINGS)) {
-    settings[key] = DEFAULT_SETTINGS[key];
+    settings[key] = cloneValue(DEFAULT_SETTINGS[key]);
     localStorage.removeItem(key);
   }
+  for (const key of LEGACY_API_KEYS) localStorage.removeItem(key);
 }
