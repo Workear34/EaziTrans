@@ -90,6 +90,15 @@ function updateProviderActions() {
   document.getElementById('deleteProviderBtn').classList.toggle('d-none', !editable);
 }
 
+function updateModelFetchControls() {
+  const provider = getProviderById(document.getElementById('provider').value, settings.customProviders);
+  const supported = provider?.supportsModelList !== false;
+  document.getElementById('fetchModelsBtn').classList.toggle('d-none', !supported);
+  document.getElementById('modelFetchHint').textContent = supported
+    ? '输入要使用的模型名称，或点击右侧的列表按钮从 API 获取并选择'
+    : '输入要使用的模型名称';
+}
+
 // 将已加载的设置填充到表单
 function initSettingsForm() {
   const providerId = getActiveProvider(settings).id;
@@ -105,6 +114,7 @@ function initSettingsForm() {
   document.getElementById('fileChunkChars').value = settings.fileChunkChars;
 
   updateProviderActions();
+  updateModelFetchControls();
   syncChunkControls();
   applyTheme(settings.theme);
 }
@@ -176,24 +186,28 @@ function renderModelList(filter = '') {
       info.appendChild(secondary);
     }
 
-    const meta = document.createElement('span');
-    meta.className = 'small text-body-secondary model-meta';
-    const fields = [
-      ['厂商', model.vendor || '未知'],
-      ['发布', model.releasedAt || '未知'],
-      ['上下文', formatContextLength(model.contextLength)],
-      ['思考', model.thinking === null ? '未知' : model.thinking ? '支持' : '不支持']
-    ];
-    for (const [label, value] of fields) {
-      const field = document.createElement('span');
-      field.textContent = `${label}：${value}`;
-      field.title = field.textContent;
-      if (label === '上下文' && model.contextLength) {
-        field.title = `上下文长度：${model.contextLength.toLocaleString('en-US')} tokens`;
-      }
-      meta.appendChild(field);
+    const fields = [];
+    if (model.vendor) fields.push(['厂商', model.vendor]);
+    if (model.releasedAt) fields.push(['发布', model.releasedAt]);
+    if (model.contextLength) fields.push(['上下文', formatContextLength(model.contextLength)]);
+    if (model.thinking !== null && model.thinking !== undefined) {
+      fields.push(['思考', model.thinking ? '支持' : '不支持']);
     }
-    info.appendChild(meta);
+
+    if (fields.length) {
+      const meta = document.createElement('span');
+      meta.className = 'small text-body-secondary model-meta';
+      for (const [label, value] of fields) {
+        const field = document.createElement('span');
+        field.textContent = `${label}：${value}`;
+        field.title = field.textContent;
+        if (label === '上下文') {
+          field.title = `上下文长度：${model.contextLength.toLocaleString('en-US')} tokens`;
+        }
+        meta.appendChild(field);
+      }
+      info.appendChild(meta);
+    }
     item.appendChild(info);
 
     if (model.id === currentModel) {
@@ -327,6 +341,7 @@ function saveProviderFormat() {
     writeProviderFormConfig(getProviderConfig(settings, provider.id));
     saveSettings();
     updateProviderActions();
+    updateModelFetchControls();
     providerFormatModal.hide();
     showToast('已添加提供商');
     return;
@@ -358,6 +373,7 @@ function saveProviderFormat() {
   }
   saveSettings();
   updateProviderActions();
+  updateModelFetchControls();
   providerFormatModal.hide();
   showToast('已更新提供商');
 }
@@ -389,6 +405,7 @@ function confirmDeleteProvider() {
   writeProviderFormConfig(getProviderConfig(settings, settings.provider));
   saveSettings();
   updateProviderActions();
+  updateModelFetchControls();
   deleteProviderModal.hide();
   showToast('已删除提供商');
 }
@@ -450,6 +467,7 @@ function bindEvents() {
     writeProviderFormConfig(getProviderConfig(settings, providerId));
     saveSettings();
     updateProviderActions();
+    updateModelFetchControls();
     showToast('设置已保存');
   });
 

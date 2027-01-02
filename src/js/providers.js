@@ -47,7 +47,9 @@ export const DOMESTIC_PROVIDERS = [
     name: 'GLM',
     format: 'openai',
     baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
-    path: '/chat/completions'
+    path: '/chat/completions',
+    // 智谱没有官方模型列表接口，隐藏获取模型列表按钮
+    supportsModelList: false
   },
   {
     id: 'minimax',

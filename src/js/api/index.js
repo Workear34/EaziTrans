@@ -155,9 +155,9 @@ export class Provider {
         const id = item?.id;
         if (typeof id !== 'string' || !id) continue;
         if (!models.has(id)) {
-          const name = typeof item.display_name === 'string' && item.display_name
-            ? item.display_name
-            : id;
+          const name = [item.display_name, item.name].find(
+            (value) => typeof value === 'string' && value.trim()
+          )?.trim() || id;
           models.set(id, {
             id,
             name,
