@@ -3,7 +3,7 @@ import '../scss/styles.scss'
 
 import { settings, loadSettings, saveSettings, resetSettings, DEFAULT_SETTINGS, clampFileChunkChars } from './settings.js';
 import { showToast, setButtonLoading, applyTheme, initThemeListener, Modal } from './ui.js';
-import { createProvider } from './api/index.js';
+import { createProvider, resolveEndpointUrl } from './api/index.js';
 import {
   getReasoningEffortOptions,
   isSlowReasoningEffort,
@@ -337,6 +337,7 @@ async function fetchModelList() {
 // 重置确认对话框
 const resetModal = new Modal(document.getElementById('resetModal'));
 const modelListModal = new Modal(document.getElementById('modelListModal'));
+const apiTestModal = new Modal(document.getElementById('apiTestModal'));
 const reasoningWarningModal = new Modal(document.getElementById('reasoningWarningModal'));
 const providerFormatModal = new Modal(document.getElementById('providerFormatModal'));
 const deleteProviderModal = new Modal(document.getElementById('deleteProviderModal'));
@@ -481,6 +482,76 @@ function showReasoningWarning(effort) {
   reasoningWarningModal.show();
 }
 
+async function testApi() {
+  const baseUrl = document.getElementById('baseUrl').value.trim();
+  const path = document.getElementById('apiPath').value.trim();
+  const apiKey = document.getElementById('apiKey').value.trim();
+  const model = document.getElementById('model').value.trim();
+  if (!baseUrl) return showToast('请先填写 BASE URL');
+  if (!path) return showToast('请先填写 API 路径');
+  if (!apiKey) return showToast('请先填写 API 密钥');
+  if (!model) return showToast('请先填写模型名称');
+  try {
+    new URL(baseUrl);
+  } catch {
+    return showToast('BASE URL 格式不正确');
+  }
+
+  const button = document.getElementById('testApiBtn');
+  const status = document.getElementById('apiTestStatus');
+  const result = document.getElementById('apiTestResult');
+  status.textContent = '正在发送短文本测试请求…';
+  result.textContent = '';
+  result.classList.add('d-none');
+  apiTestModal.show();
+  setButtonLoading(button);
+
+  try {
+    const providerDef = getProviderById(document.getElementById('provider').value, settings.customProviders);
+    if (!providerDef) throw new Error('提供商不存在');
+    const formConfig = readProviderFormConfig();
+    const provider = createProvider(providerDef.format, providerDef.options);
+    const endpointUrl = resolveEndpointUrl(formConfig.baseUrl, formConfig.path);
+    const requestConfig = { ...settings, ...formConfig };
+    const res = await fetch(endpointUrl, provider.buildRequest('Hello', 'en', 'zh-hans', requestConfig));
+
+    if (!res.ok) {
+      let message = `请求失败（HTTP ${res.status}）`;
+      try {
+        const err = await res.json();
+        message = err?.error?.message || err?.message || message;
+      } catch {
+        // 非 JSON 错误体，保留默认提示
+      }
+      throw new Error(message);
+    }
+
+    let content = '';
+    let reasoning = '';
+    for await (const event of provider.stream(res)) {
+      if (event.type === 'text') content += event.text;
+      else if (event.type === 'reasoning') reasoning += event.text;
+    }
+
+    if (content.trim()) {
+      status.textContent = 'API 正常，模型返回：';
+      result.textContent = content.trim();
+      result.classList.remove('d-none');
+    } else if (reasoning) {
+      status.textContent = 'API 正常，但模型只返回了思考内容，没有返回译文。';
+    } else {
+      status.textContent = 'API 正常，但模型没有返回文本。';
+    }
+  } catch (e) {
+    console.error(e);
+    status.textContent = '测试失败：';
+    result.textContent = e.message || String(e);
+    result.classList.remove('d-none');
+  } finally {
+    setButtonLoading(button, false);
+  }
+}
+
 // 将所有设置恢复为默认并回填表单
 function resetForm() {
   resetSettings();
@@ -561,6 +632,7 @@ function bindEvents() {
 
   // 从 API 获取模型列表并在对话框中展示
   document.getElementById('fetchModelsBtn').addEventListener('click', fetchModelList);
+  document.getElementById('testApiBtn').addEventListener('click', testApi);
   document.getElementById('modelSearch').addEventListener('input', (e) => renderModelList(e.target.value));
 
   // 添加、编辑和删除自定义提供商
