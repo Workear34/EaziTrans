@@ -2,8 +2,6 @@ import { Provider, registerProvider } from './index.js';
 import { langMap } from '../settings.js';
 
 export class OpenAIProvider extends Provider {
-  static endpointPath = '/chat/completions';
-
   getHeaders(config) {
     return {
       'Authorization': `Bearer ${config.apiKey}`
@@ -29,9 +27,11 @@ export class OpenAIProvider extends Provider {
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userPrompt }
       ],
-      stream: true,
-      thinking: { type: 'disabled' }
+      stream: true
     };
+    if (this.options?.disableThinking) {
+      body.thinking = { type: 'disabled' };
+    }
 
     return {
       method: 'POST',

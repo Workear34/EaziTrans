@@ -5,6 +5,17 @@ import Range from 'bootstrap/js/dist/range.js'
 import { settings, loadSettings, saveSettings, resetSettings, DEFAULT_SETTINGS, clampFileChunkChars } from './settings.js';
 import { showToast, setButtonLoading, applyTheme, initThemeListener, Dialog } from './ui.js';
 import { createProvider } from './api/index.js';
+import {
+  DEFAULT_PROVIDER_ID,
+  DOMESTIC_PROVIDERS,
+  ORIGINAL_PROVIDERS,
+  PROVIDER_FORMATS,
+  createCustomProvider,
+  getActiveProvider,
+  getProviderById,
+  getProviderConfig,
+  getUniqueCustomProviderName
+} from './providers.js';
 
 // 导入提供商适配器（触发注册）
 import './api/openai.js';
@@ -18,11 +29,73 @@ const gitInfo = [__GIT_COMMIT__, __GIT_DATE__].filter(Boolean).join(' · ');
 document.getElementById('version').textContent =
     `${__APP_VERSION__}${versionSuffix}${gitInfo ? `（${gitInfo}）` : ''}`;
 
+function renderProviderOptions(selectedId = settings.provider) {
+  const select = document.getElementById('provider');
+  const fragment = document.createDocumentFragment();
+  const groups = [
+    { label: '国内与聚合提供商', providers: DOMESTIC_PROVIDERS },
+    { label: '原始厂商', providers: ORIGINAL_PROVIDERS },
+    { label: '自定义提供商', providers: Array.isArray(settings.customProviders) ? settings.customProviders : [] }
+  ];
+
+  for (const group of groups) {
+    if (!group.providers.length) continue;
+    const optgroup = document.createElement('optgroup');
+    optgroup.label = group.label;
+    for (const provider of group.providers) {
+      const option = document.createElement('option');
+      option.value = provider.id;
+      option.textContent = provider.name;
+      optgroup.appendChild(option);
+    }
+    fragment.appendChild(optgroup);
+  }
+
+  select.replaceChildren(fragment);
+  select.value = getProviderById(selectedId, settings.customProviders) ? selectedId : settings.provider;
+}
+
+function writeProviderFormConfig(config) {
+  document.getElementById('baseUrl').value = config.baseUrl;
+  document.getElementById('apiPath').value = config.path;
+  document.getElementById('apiKey').value = config.apiKey;
+  document.getElementById('model').value = config.model;
+}
+
+function readProviderFormConfig() {
+  return {
+    baseUrl: document.getElementById('baseUrl').value.trim(),
+    path: document.getElementById('apiPath').value.trim(),
+    apiKey: document.getElementById('apiKey').value.trim(),
+    model: document.getElementById('model').value.trim()
+  };
+}
+
+function saveCurrentProviderForm() {
+  const providerId = settings.provider;
+  if (getProviderById(providerId, settings.customProviders)) {
+    settings.providerConfigs[providerId] = readProviderFormConfig();
+  }
+}
+
+function isCustomProvider(providerId) {
+  return Array.isArray(settings.customProviders)
+    && settings.customProviders.some((provider) => provider.id === providerId);
+}
+
+function updateProviderActions() {
+  const selectedId = document.getElementById('provider').value;
+  const editable = isCustomProvider(selectedId);
+  document.getElementById('editProviderBtn').classList.toggle('d-none', !editable);
+  document.getElementById('deleteProviderBtn').classList.toggle('d-none', !editable);
+}
+
 // 将已加载的设置填充到表单
 function initSettingsForm() {
-  document.getElementById('provider').value = settings.provider;
-  document.getElementById('apiUrl').value = settings.apiUrl;
-  document.getElementById('apiKey').value = settings.apiKey;
+  const providerId = getActiveProvider(settings).id;
+  settings.provider = providerId;
+  renderProviderOptions(providerId);
+  writeProviderFormConfig(getProviderConfig(settings, providerId));
   document.getElementById('systemPrompt').value = settings.systemPrompt;
   document.getElementById('promptTemplate').value = settings.promptTemplate;
   document.getElementById('theme').value = settings.theme;
@@ -31,8 +104,8 @@ function initSettingsForm() {
   document.getElementById('fileChunkMode').value = settings.fileChunkMode;
   document.getElementById('fileChunkChars').value = settings.fileChunkChars;
   syncChunkRange();
-  document.getElementById('model').value = settings.model;
 
+  updateProviderActions();
   syncChunkControls();
   applyTheme(settings.theme);
 }
@@ -65,9 +138,7 @@ function syncChunkControls() {
 // 收集当前表单值并保存
 function collectAndSave() {
   settings.provider = document.getElementById('provider').value;
-  settings.apiUrl = document.getElementById('apiUrl').value.trim();
-  settings.apiKey = document.getElementById('apiKey').value.trim();
-  settings.model = document.getElementById('model').value.trim();
+  saveCurrentProviderForm();
   settings.systemPrompt = document.getElementById('systemPrompt').value;
   settings.promptTemplate = document.getElementById('promptTemplate').value;
   settings.theme = document.getElementById('theme').value;
@@ -166,21 +237,28 @@ function renderModelList(filter = '') {
 }
 
 async function fetchModelList() {
-  const apiUrl = document.getElementById('apiUrl').value.trim();
+  const baseUrl = document.getElementById('baseUrl').value.trim();
+  const path = document.getElementById('apiPath').value.trim();
   const apiKey = document.getElementById('apiKey').value.trim();
-  if (!apiUrl) return showToast('请先填写 API 地址');
+  if (!baseUrl) return showToast('请先填写 BASE URL');
+  if (!path) return showToast('请先填写 API 路径');
   try {
-    new URL(apiUrl);
+    new URL(baseUrl);
   } catch {
-    return showToast('API 地址格式不正确');
+    return showToast('BASE URL 格式不正确');
   }
   if (!apiKey) return showToast('请先填写 API 密钥');
 
   const button = document.getElementById('fetchModelsBtn');
   setButtonLoading(button);
   try {
-    const provider = createProvider(document.getElementById('provider').value);
-    const models = await provider.listModels({ apiUrl, apiKey });
+    const providerDef = getProviderById(
+      document.getElementById('provider').value,
+      settings.customProviders
+    );
+    if (!providerDef) throw new Error('提供商不存在');
+    const provider = createProvider(providerDef.format, providerDef.options);
+    const models = await provider.listModels({ baseUrl, path, apiKey });
     if (!models.length) return showToast('API 未返回可用模型');
 
     availableModels = models;
@@ -199,8 +277,128 @@ async function fetchModelList() {
 // 重置确认对话框
 const resetDialog = new Dialog(document.getElementById('resetDialog'));
 const modelListDialog = new Dialog(document.getElementById('modelListDialog'));
+const providerFormatDialog = new Dialog(document.getElementById('providerFormatDialog'));
+const deleteProviderDialog = new Dialog(document.getElementById('deleteProviderDialog'));
 const resetBtn = document.getElementById('resetSettingsBtn');
 const confirmResetBtn = document.getElementById('confirmResetBtn');
+let providerModalMode = 'add';
+let editingProviderId = '';
+let pendingDeleteProviderId = '';
+
+function openAddProviderModal() {
+  saveCurrentProviderForm();
+  providerModalMode = 'add';
+  editingProviderId = '';
+  document.getElementById('providerFormatDialogLabel').textContent = '添加提供商';
+  document.getElementById('providerFormatSelect').value = 'openai';
+  document.getElementById('saveProviderFormatBtn').textContent = '添加';
+  providerFormatDialog.show();
+}
+
+function openEditProviderModal() {
+  const provider = getActiveProvider(settings);
+  if (!provider || !isCustomProvider(provider.id)) return;
+
+  saveCurrentProviderForm();
+  providerModalMode = 'edit';
+  editingProviderId = provider.id;
+  document.getElementById('providerFormatDialogLabel').textContent = '编辑提供商';
+  document.getElementById('providerFormatSelect').value = provider.format;
+  document.getElementById('saveProviderFormatBtn').textContent = '保存';
+  providerFormatDialog.show();
+}
+
+function nextEndpointPath(currentPath, oldFormat, newFormat) {
+  const oldSuffix = PROVIDER_FORMATS[oldFormat]?.endpointSuffix || '';
+  const newSuffix = PROVIDER_FORMATS[newFormat]?.endpointSuffix || '';
+  const path = String(currentPath || '').trim();
+
+  if (oldSuffix && newSuffix && path.endsWith(oldSuffix)) {
+    const prefix = path.slice(0, -oldSuffix.length);
+    if (prefix) return prefix + newSuffix;
+  }
+  return PROVIDER_FORMATS[newFormat]?.defaultPath || '';
+}
+
+function saveProviderFormat() {
+  const format = document.getElementById('providerFormatSelect').value;
+  if (!PROVIDER_FORMATS[format]) return showToast('请选择 API 格式');
+
+  if (providerModalMode === 'add') {
+    saveCurrentProviderForm();
+    const provider = createCustomProvider(format, settings.customProviders);
+    settings.customProviders.push(provider);
+    settings.providerConfigs[provider.id] = {
+      baseUrl: '',
+      path: PROVIDER_FORMATS[format].defaultPath,
+      apiKey: '',
+      model: ''
+    };
+    settings.provider = provider.id;
+    renderProviderOptions(provider.id);
+    writeProviderFormConfig(getProviderConfig(settings, provider.id));
+    saveSettings();
+    updateProviderActions();
+    providerFormatDialog.hide();
+    showToast('已添加提供商');
+    return;
+  }
+
+  const provider = settings.customProviders.find((item) => item.id === editingProviderId);
+  if (!provider) {
+    providerFormatDialog.hide();
+    return showToast('提供商不存在');
+  }
+
+  saveCurrentProviderForm();
+  if (provider.format !== format) {
+    const oldFormat = provider.format;
+    const current = getProviderConfig(settings, provider.id);
+    provider.format = format;
+    provider.name = getUniqueCustomProviderName(format, settings.customProviders, provider.id);
+    settings.providerConfigs[provider.id] = {
+      ...current,
+      path: nextEndpointPath(current.path, oldFormat, format)
+    };
+    renderProviderOptions(provider.id);
+    writeProviderFormConfig(getProviderConfig(settings, provider.id));
+  }
+  saveSettings();
+  updateProviderActions();
+  providerFormatDialog.hide();
+  showToast('已更新提供商');
+}
+
+function openDeleteProviderModal() {
+  const provider = getActiveProvider(settings);
+  if (!provider || !isCustomProvider(provider.id)) return;
+
+  pendingDeleteProviderId = provider.id;
+  document.getElementById('deleteProviderMessage').textContent =
+    `确定删除“${provider.name}”？它的 BASE URL、路径、密钥和模型配置也会一起删除。`;
+  deleteProviderDialog.show();
+}
+
+function confirmDeleteProvider() {
+  const provider = settings.customProviders.find((item) => item.id === pendingDeleteProviderId);
+  if (!provider) {
+    deleteProviderDialog.hide();
+    return;
+  }
+
+  const wasActive = settings.provider === provider.id;
+  settings.customProviders = settings.customProviders.filter((item) => item.id !== provider.id);
+  delete settings.providerConfigs[provider.id];
+  pendingDeleteProviderId = '';
+
+  if (wasActive) settings.provider = DEFAULT_PROVIDER_ID;
+  renderProviderOptions(settings.provider);
+  writeProviderFormConfig(getProviderConfig(settings, settings.provider));
+  saveSettings();
+  updateProviderActions();
+  deleteProviderDialog.hide();
+  showToast('已删除提供商');
+}
 
 // 将所有设置恢复为默认并回填表单
 function resetForm() {
@@ -218,8 +416,8 @@ function bindEvents() {
 
   // 所有输入/选择改动即自动保存
   const autoSaveFields = [
-    'provider',
-    'apiUrl',
+    'baseUrl',
+    'apiPath',
     'apiKey',
     'model',
     'systemPrompt',
@@ -253,20 +451,38 @@ function bindEvents() {
 
   document.getElementById('fileChunkChars').addEventListener('input', () => syncChunkRangeFill());
 
-  // API 地址失焦时校验 URL 格式
-  document.getElementById('apiUrl').addEventListener('blur', () => {
-    const apiUrl = document.getElementById('apiUrl').value.trim();
-    if (!apiUrl) return;
+  // 切换提供商时保存当前表单，并回填目标提供商自己的配置
+  document.getElementById('provider').addEventListener('change', () => {
+    saveCurrentProviderForm();
+    const providerId = document.getElementById('provider').value;
+    settings.provider = providerId;
+    writeProviderFormConfig(getProviderConfig(settings, providerId));
+    saveSettings();
+    updateProviderActions();
+    showToast('设置已保存');
+  });
+
+  // BASE URL 失焦时校验 URL 格式
+  document.getElementById('baseUrl').addEventListener('blur', () => {
+    const baseUrl = document.getElementById('baseUrl').value.trim();
+    if (!baseUrl) return;
     try {
-      new URL(apiUrl);
+      new URL(baseUrl);
     } catch {
-      showToast('API 地址格式不正确');
+      showToast('BASE URL 格式不正确');
     }
   });
 
   // 从 API 获取模型列表并在对话框中展示
   document.getElementById('fetchModelsBtn').addEventListener('click', fetchModelList);
   document.getElementById('modelSearch').addEventListener('input', (e) => renderModelList(e.target.value));
+
+  // 添加、编辑和删除自定义提供商
+  document.getElementById('addProviderBtn').addEventListener('click', openAddProviderModal);
+  document.getElementById('editProviderBtn').addEventListener('click', openEditProviderModal);
+  document.getElementById('deleteProviderBtn').addEventListener('click', openDeleteProviderModal);
+  document.getElementById('saveProviderFormatBtn').addEventListener('click', saveProviderFormat);
+  document.getElementById('confirmDeleteProviderBtn').addEventListener('click', confirmDeleteProvider);
 
   // 重置所有设置
   resetBtn.addEventListener('click', () => resetDialog.show());

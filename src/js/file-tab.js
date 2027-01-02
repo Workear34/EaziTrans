@@ -1,4 +1,5 @@
-import { settings, loadSettings } from './settings.js';
+import { settings } from './settings.js';
+import { getActiveProvider, getActiveProviderConfig } from './providers.js';
 import { createProvider, resolveEndpointUrl } from './api/index.js';
 import { showToast, setButtonLoading, copyText } from './ui.js';
 import { decodeBuffer, ENCODINGS, DEFAULT_ENCODING } from './file/decode.js';
@@ -237,9 +238,11 @@ function isBusy() {
 async function translateFile() {
   if (isBusy()) return;
   if (!state.parsed) return showToast('请先选择文件');
-  if (!settings.apiUrl) return showToast('请先设置 API 地址');
-  if (!settings.apiKey) return showToast('请先设置 API 密钥');
-  if (!settings.model) return showToast('请先设置模型');
+  const apiConfig = getActiveProviderConfig(settings);
+  if (!apiConfig.baseUrl) return showToast('请先设置 BASE URL');
+  if (!apiConfig.path) return showToast('请先设置 API 路径');
+  if (!apiConfig.apiKey) return showToast('请先设置 API 密钥');
+  if (!apiConfig.model) return showToast('请先设置模型');
 
   const srcLang = el.fileSourceLang.value;
   const tgtLang = el.fileTargetLang.value;
@@ -307,9 +310,11 @@ function cancelTranslation() {
 
 /** 单次请求：构建请求 → 发 fetch → 读完流式响应 */
 async function translateOnce(text, srcLang, tgtLang, signal) {
-  const provider = createProvider(settings.provider);
-  const endpointUrl = resolveEndpointUrl(settings.apiUrl, provider.constructor.endpointPath);
-  const init = provider.buildRequest(text, srcLang, tgtLang, settings);
+  const providerDef = getActiveProvider(settings);
+  const apiConfig = getActiveProviderConfig(settings);
+  const provider = createProvider(providerDef.format, providerDef.options);
+  const endpointUrl = resolveEndpointUrl(apiConfig.baseUrl, apiConfig.path);
+  const init = provider.buildRequest(text, srcLang, tgtLang, { ...settings, ...apiConfig });
 
   const res = await fetch(endpointUrl, { ...init, signal });
 

@@ -4,6 +4,7 @@ import '../scss/styles.scss'
 // Bootstrap 的组件与数据 API 由 ui.js 统一按需注册（Tab、Drawer、Toast、Dialog）
 
 import { settings, loadSettings } from './settings.js';
+import { getActiveProvider, getActiveProviderConfig } from './providers.js';
 import { createProvider, resolveEndpointUrl } from './api/index.js';
 import { initFileTab } from './file-tab.js';
 import {
@@ -74,10 +75,13 @@ function autoTranslate() {
 
 async function translate() {
   const srcText = document.getElementById('sourceText').value.trim();
+  const providerDef = getActiveProvider(settings);
+  const apiConfig = getActiveProviderConfig(settings);
   if (!srcText) return showToast('请输入要翻译的文本');
-  if (!settings.apiUrl) return showToast('请先设置 API 地址');
-  if (!settings.apiKey) return showToast('请先设置 API 密钥');
-  if (!settings.model) return showToast('请先设置模型');
+  if (!apiConfig.baseUrl) return showToast('请先设置 BASE URL');
+  if (!apiConfig.path) return showToast('请先设置 API 路径');
+  if (!apiConfig.apiKey) return showToast('请先设置 API 密钥');
+  if (!apiConfig.model) return showToast('请先设置模型');
 
   const srcLang = document.getElementById('sourceLang').value;
   const tgtLang = document.getElementById('targetLang').value;
@@ -94,9 +98,10 @@ async function translate() {
   refreshCharCount('targetText');
 
   try {
-    const provider = createProvider(settings.provider);
-    const endpointUrl = resolveEndpointUrl(settings.apiUrl, provider.constructor.endpointPath);
-    const res = await fetch(endpointUrl, provider.buildRequest(srcText, srcLang, tgtLang, settings));
+    const provider = createProvider(providerDef.format, providerDef.options);
+    const endpointUrl = resolveEndpointUrl(apiConfig.baseUrl, apiConfig.path);
+    const requestConfig = { ...settings, ...apiConfig };
+    const res = await fetch(endpointUrl, provider.buildRequest(srcText, srcLang, tgtLang, requestConfig));
 
     if (!res.ok) {
       let message = `请求失败（HTTP ${res.status}）`;

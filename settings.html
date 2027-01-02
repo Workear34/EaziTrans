@@ -64,18 +64,36 @@
             <div class="tab-pane active" id="pills-api" role="tabpanel" aria-labelledby="pills-api-tab" tabindex="0">
                 <form>
                     <div class="mb-5">
-                        <label class="form-label">API 格式</label>
-                        <select class="form-control" id="provider">
-                            <option value="openai">OpenAI (Chat Completions API)</option>
-                            <option value="openai-responses">OpenAI (Responses API)</option>
-                            <option value="claude">Anthropic Claude</option>
-                        </select>
-                        <div class="form-text">选择要使用的 API 格式</div>
+                        <label class="form-label" for="provider">提供商</label>
+                        <select class="form-control" id="provider"></select>
+                        <div class="d-flex flex-wrap gap-3 mt-3">
+                            <button type="button" class="btn-outline theme-secondary btn-sm" id="addProviderBtn">
+                                <i class="bi bi-plus-lg"></i> 添加提供商
+                            </button>
+                            <button type="button" class="btn-outline theme-secondary btn-sm d-none" id="editProviderBtn">
+                                <i class="bi bi-pencil"></i> 编辑格式
+                            </button>
+                            <button type="button" class="btn-outline theme-danger btn-sm d-none" id="deleteProviderBtn">
+                                <i class="bi bi-trash"></i> 删除
+                            </button>
+                        </div>
+                        <div class="form-text">选择要使用的提供商，每个提供商分别保存配置</div>
                     </div>
                     <div class="mb-5">
-                        <label class="form-label">API 地址</label>
-                        <input class="form-control" type="text" id="apiUrl" placeholder="https://api.example.com">
-                        <div class="form-text">输入提供商的 API 基础地址（如 https://api.example.com），也可填完整端点地址，<b>此选项为必填项</b>
+                        <div class="form-label">API 地址</div>
+                        <div class="row g-3">
+                            <div class="col-12 md:col-8">
+                                <label class="form-label small" for="baseUrl">BASE URL</label>
+                                <input class="form-control" type="text" id="baseUrl"
+                                    placeholder="https://api.example.com/v1" autocomplete="off">
+                            </div>
+                            <div class="col-12 md:col-4">
+                                <label class="form-label small" for="apiPath">路径</label>
+                                <input class="form-control" type="text" id="apiPath"
+                                    placeholder="/chat/completions" autocomplete="off">
+                            </div>
+                        </div>
+                        <div class="form-text">BASE URL 填基础地址，路径填接口路径，两项都会按提供商分别保存，<b>此选项为必填项</b>
                         </div>
                     </div>
 
@@ -258,6 +276,41 @@
 
 
 
+
+    <!-- 提供商 API 格式对话框：v6 使用原生 <dialog> -->
+    <dialog class="dialog" id="providerFormatDialog" aria-labelledby="providerFormatDialogLabel">
+        <div class="dialog-header">
+            <h5 class="dialog-title" id="providerFormatDialogLabel">添加提供商</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Close"></button>
+        </div>
+        <div class="dialog-body">
+            <label class="form-label" for="providerFormatSelect">API 格式</label>
+            <select class="form-control" id="providerFormatSelect">
+                <option value="openai">OpenAI (Chat Completions API)</option>
+                <option value="openai-responses">OpenAI (Responses API)</option>
+                <option value="claude">Anthropic Claude</option>
+                <option value="gemini" disabled>Google Gemini（暂不支持）</option>
+            </select>
+            <div class="form-text">暂不支持 Gemini；添加后可在主表单填写该提供商的 BASE URL、路径、密钥和模型。</div>
+        </div>
+        <div class="dialog-footer">
+            <button type="button" class="btn-solid theme-secondary" data-bs-dismiss="dialog">取消</button>
+            <button type="button" class="btn-solid theme-primary" id="saveProviderFormatBtn">添加</button>
+        </div>
+    </dialog>
+
+    <!-- 删除提供商确认对话框：v6 使用原生 <dialog> -->
+    <dialog class="dialog" id="deleteProviderDialog" aria-labelledby="deleteProviderDialogLabel">
+        <div class="dialog-header">
+            <h5 class="dialog-title" id="deleteProviderDialogLabel">删除提供商？</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Close"></button>
+        </div>
+        <div class="dialog-body" id="deleteProviderMessage"></div>
+        <div class="dialog-footer">
+            <button type="button" class="btn-solid theme-secondary" data-bs-dismiss="dialog">取消</button>
+            <button type="button" class="btn-solid theme-danger" id="confirmDeleteProviderBtn">确认删除</button>
+        </div>
+    </dialog>
 
     <!-- 重置确认对话框：v6 改为原生 <dialog>，不再需要 modal-dialog / modal-content 外层 -->
     <dialog class="dialog" id="resetDialog" aria-labelledby="resetDialogLabel">
