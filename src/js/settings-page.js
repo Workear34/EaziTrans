@@ -64,6 +64,17 @@ function collectAndSave() {
 // 模型列表
 let availableModels = [];
 
+function formatContextLength(value) {
+  if (!value) return '未知';
+  if (value % 1048576 === 0) return `${value / 1048576}M`;
+  if (value % 1000000 === 0) return `${value / 1000000}M`;
+  if (value % 1000 === 0) return `${value / 1000}K`;
+  if (value % 1024 === 0) return `${value / 1024}K`;
+  if (value >= 1000000) return `${(value / 1000000).toFixed(1).replace(/\.0$/, '')}M`;
+  if (value >= 1000) return `${(value / 1000).toFixed(1).replace(/\.0$/, '')}K`;
+  return String(value);
+}
+
 function renderModelList(filter = '') {
   const query = filter.trim().toLowerCase();
   const currentModel = document.getElementById('model').value.trim();
@@ -92,12 +103,31 @@ function renderModelList(filter = '') {
       secondary.textContent = model.name;
       info.appendChild(secondary);
     }
+
+    const meta = document.createElement('span');
+    meta.className = 'small text-body-secondary model-meta';
+    const fields = [
+      ['厂商', model.vendor || '未知'],
+      ['发布', model.releasedAt || '未知'],
+      ['上下文', formatContextLength(model.contextLength)],
+      ['思考', model.thinking === null ? '未知' : model.thinking ? '支持' : '不支持']
+    ];
+    for (const [label, value] of fields) {
+      const field = document.createElement('span');
+      field.textContent = `${label}：${value}`;
+      field.title = field.textContent;
+      if (label === '上下文' && model.contextLength) {
+        field.title = `上下文长度：${model.contextLength.toLocaleString('en-US')} tokens`;
+      }
+      meta.appendChild(field);
+    }
+    info.appendChild(meta);
     item.appendChild(info);
 
     if (model.id === currentModel) {
       item.setAttribute('aria-current', 'true');
       const check = document.createElement('i');
-      check.className = 'bi bi-check-lg text-primary';
+      check.className = 'bi bi-check-lg text-primary align-self-start mt-1';
       check.setAttribute('aria-hidden', 'true');
       item.appendChild(check);
     }
