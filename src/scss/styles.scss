@@ -123,3 +123,18 @@
   max-height: 50vh;
   overflow-y: auto;
 }
+
+// 模型卡片底部的元数据：两列排布，过长的内容省略显示
+.model-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.2rem 0.75rem;
+  margin-top: 0.35rem;
+
+  > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
