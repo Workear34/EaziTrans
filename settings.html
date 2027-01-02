@@ -58,6 +58,17 @@
                     <div class="mb-3">
                         <label class="form-label" for="provider">提供商</label>
                         <select class="form-select" id="provider"></select>
+                        <div class="d-flex flex-wrap gap-2 mt-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="addProviderBtn">
+                                <i class="bi bi-plus-lg"></i> 添加提供商
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary d-none" id="editProviderBtn">
+                                <i class="bi bi-pencil"></i> 编辑格式
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-danger d-none" id="deleteProviderBtn">
+                                <i class="bi bi-trash"></i> 删除
+                            </button>
+                        </div>
                         <div class="form-text">选择要使用的提供商，每个提供商分别保存配置</div>
                     </div>
                     <div class="mb-3">
@@ -242,6 +253,51 @@
                     <div class="form-text" id="modelListCount" aria-live="polite"></div>
                     <div class="list-group list-group-flush model-list border rounded mt-2" id="modelList"></div>
                     <div class="text-center text-body-secondary py-4 d-none" id="modelListEmpty">没有匹配的模型</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 提供商 API 格式对话框 -->
+    <div class="modal fade" id="providerFormatModal" tabindex="-1" aria-labelledby="providerFormatModalLabel"
+        aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="providerFormatModalLabel">添加提供商</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label" for="providerFormatSelect">API 格式</label>
+                    <select class="form-select" id="providerFormatSelect">
+                        <option value="openai">OpenAI (Chat Completions API)</option>
+                        <option value="openai-responses">OpenAI (Responses API)</option>
+                        <option value="claude">Anthropic Claude</option>
+                        <option value="gemini" disabled>Google Gemini（暂不支持）</option>
+                    </select>
+                    <div class="form-text">暂不支持 Gemini；添加后可在主表单填写该提供商的 BASE URL、路径、密钥和模型。</div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" id="saveProviderFormatBtn">添加</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 删除提供商确认对话框 -->
+    <div class="modal fade" id="deleteProviderModal" tabindex="-1" aria-labelledby="deleteProviderModalLabel"
+        aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="deleteProviderModalLabel">删除提供商？</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body" id="deleteProviderMessage"></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-danger" id="confirmDeleteProviderBtn">确认删除</button>
                 </div>
             </div>
         </div>

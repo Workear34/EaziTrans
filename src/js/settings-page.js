@@ -5,11 +5,15 @@ import { settings, loadSettings, saveSettings, resetSettings, DEFAULT_SETTINGS, 
 import { showToast, setButtonLoading, applyTheme, initThemeListener, Modal } from './ui.js';
 import { createProvider } from './api/index.js';
 import {
+  DEFAULT_PROVIDER_ID,
   DOMESTIC_PROVIDERS,
   ORIGINAL_PROVIDERS,
+  PROVIDER_FORMATS,
+  createCustomProvider,
   getActiveProvider,
   getProviderById,
-  getProviderConfig
+  getProviderConfig,
+  getUniqueCustomProviderName
 } from './providers.js';
 
 // 导入提供商适配器（触发注册）
@@ -66,6 +70,25 @@ function readProviderFormConfig() {
   };
 }
 
+function saveCurrentProviderForm() {
+  const providerId = settings.provider;
+  if (getProviderById(providerId, settings.customProviders)) {
+    settings.providerConfigs[providerId] = readProviderFormConfig();
+  }
+}
+
+function isCustomProvider(providerId) {
+  return Array.isArray(settings.customProviders)
+    && settings.customProviders.some((provider) => provider.id === providerId);
+}
+
+function updateProviderActions() {
+  const selectedId = document.getElementById('provider').value;
+  const editable = isCustomProvider(selectedId);
+  document.getElementById('editProviderBtn').classList.toggle('d-none', !editable);
+  document.getElementById('deleteProviderBtn').classList.toggle('d-none', !editable);
+}
+
 // 将已加载的设置填充到表单
 function initSettingsForm() {
   const providerId = getActiveProvider(settings).id;
@@ -80,6 +103,7 @@ function initSettingsForm() {
   document.getElementById('fileChunkMode').value = settings.fileChunkMode;
   document.getElementById('fileChunkChars').value = settings.fileChunkChars;
 
+  updateProviderActions();
   syncChunkControls();
   applyTheme(settings.theme);
 }
@@ -95,7 +119,7 @@ function syncChunkControls() {
 // 收集当前表单值并保存
 function collectAndSave() {
   settings.provider = document.getElementById('provider').value;
-  settings.providerConfigs[settings.provider] = readProviderFormConfig();
+  saveCurrentProviderForm();
   settings.systemPrompt = document.getElementById('systemPrompt').value;
   settings.promptTemplate = document.getElementById('promptTemplate').value;
   settings.theme = document.getElementById('theme').value;
@@ -213,6 +237,7 @@ async function fetchModelList() {
       document.getElementById('provider').value,
       settings.customProviders
     );
+    if (!providerDef) throw new Error('提供商不存在');
     const provider = createProvider(providerDef.format, providerDef.options);
     const models = await provider.listModels({ baseUrl, path, apiKey });
     if (!models.length) return showToast('API 未返回可用模型');
@@ -233,8 +258,128 @@ async function fetchModelList() {
 // 重置确认对话框
 const resetModal = new Modal(document.getElementById('resetModal'));
 const modelListModal = new Modal(document.getElementById('modelListModal'));
+const providerFormatModal = new Modal(document.getElementById('providerFormatModal'));
+const deleteProviderModal = new Modal(document.getElementById('deleteProviderModal'));
 const resetBtn = document.getElementById('resetSettingsBtn');
 const confirmResetBtn = document.getElementById('confirmResetBtn');
+let providerModalMode = 'add';
+let editingProviderId = '';
+let pendingDeleteProviderId = '';
+
+function openAddProviderModal() {
+  saveCurrentProviderForm();
+  providerModalMode = 'add';
+  editingProviderId = '';
+  document.getElementById('providerFormatModalLabel').textContent = '添加提供商';
+  document.getElementById('providerFormatSelect').value = 'openai';
+  document.getElementById('saveProviderFormatBtn').textContent = '添加';
+  providerFormatModal.show();
+}
+
+function openEditProviderModal() {
+  const provider = getActiveProvider(settings);
+  if (!provider || !isCustomProvider(provider.id)) return;
+
+  saveCurrentProviderForm();
+  providerModalMode = 'edit';
+  editingProviderId = provider.id;
+  document.getElementById('providerFormatModalLabel').textContent = '编辑提供商';
+  document.getElementById('providerFormatSelect').value = provider.format;
+  document.getElementById('saveProviderFormatBtn').textContent = '保存';
+  providerFormatModal.show();
+}
+
+function nextEndpointPath(currentPath, oldFormat, newFormat) {
+  const oldSuffix = PROVIDER_FORMATS[oldFormat]?.endpointSuffix || '';
+  const newSuffix = PROVIDER_FORMATS[newFormat]?.endpointSuffix || '';
+  const path = String(currentPath || '').trim();
+
+  if (oldSuffix && newSuffix && path.endsWith(oldSuffix)) {
+    const prefix = path.slice(0, -oldSuffix.length);
+    if (prefix) return prefix + newSuffix;
+  }
+  return PROVIDER_FORMATS[newFormat]?.defaultPath || '';
+}
+
+function saveProviderFormat() {
+  const format = document.getElementById('providerFormatSelect').value;
+  if (!PROVIDER_FORMATS[format]) return showToast('请选择 API 格式');
+
+  if (providerModalMode === 'add') {
+    saveCurrentProviderForm();
+    const provider = createCustomProvider(format, settings.customProviders);
+    settings.customProviders.push(provider);
+    settings.providerConfigs[provider.id] = {
+      baseUrl: '',
+      path: PROVIDER_FORMATS[format].defaultPath,
+      apiKey: '',
+      model: ''
+    };
+    settings.provider = provider.id;
+    renderProviderOptions(provider.id);
+    writeProviderFormConfig(getProviderConfig(settings, provider.id));
+    saveSettings();
+    updateProviderActions();
+    providerFormatModal.hide();
+    showToast('已添加提供商');
+    return;
+  }
+
+  const provider = settings.customProviders.find((item) => item.id === editingProviderId);
+  if (!provider) {
+    providerFormatModal.hide();
+    return showToast('提供商不存在');
+  }
+
+  saveCurrentProviderForm();
+  if (provider.format !== format) {
+    const oldFormat = provider.format;
+    const current = getProviderConfig(settings, provider.id);
+    provider.format = format;
+    provider.name = getUniqueCustomProviderName(format, settings.customProviders, provider.id);
+    settings.providerConfigs[provider.id] = {
+      ...current,
+      path: nextEndpointPath(current.path, oldFormat, format)
+    };
+    renderProviderOptions(provider.id);
+    writeProviderFormConfig(getProviderConfig(settings, provider.id));
+  }
+  saveSettings();
+  updateProviderActions();
+  providerFormatModal.hide();
+  showToast('已更新提供商');
+}
+
+function openDeleteProviderModal() {
+  const provider = getActiveProvider(settings);
+  if (!provider || !isCustomProvider(provider.id)) return;
+
+  pendingDeleteProviderId = provider.id;
+  document.getElementById('deleteProviderMessage').textContent =
+    `确定删除“${provider.name}”？它的 BASE URL、路径、密钥和模型配置也会一起删除。`;
+  deleteProviderModal.show();
+}
+
+function confirmDeleteProvider() {
+  const provider = settings.customProviders.find((item) => item.id === pendingDeleteProviderId);
+  if (!provider) {
+    deleteProviderModal.hide();
+    return;
+  }
+
+  const wasActive = settings.provider === provider.id;
+  settings.customProviders = settings.customProviders.filter((item) => item.id !== provider.id);
+  delete settings.providerConfigs[provider.id];
+  pendingDeleteProviderId = '';
+
+  if (wasActive) settings.provider = DEFAULT_PROVIDER_ID;
+  renderProviderOptions(settings.provider);
+  writeProviderFormConfig(getProviderConfig(settings, settings.provider));
+  saveSettings();
+  updateProviderActions();
+  deleteProviderModal.hide();
+  showToast('已删除提供商');
+}
 
 // 将所有设置恢复为默认并回填表单
 function resetForm() {
@@ -287,15 +432,12 @@ function bindEvents() {
 
   // 切换提供商时保存当前表单，并回填目标提供商自己的配置
   document.getElementById('provider').addEventListener('change', () => {
-    const previousId = settings.provider;
-    if (previousId) {
-      settings.providerConfigs[previousId] = readProviderFormConfig();
-    }
-
+    saveCurrentProviderForm();
     const providerId = document.getElementById('provider').value;
     settings.provider = providerId;
     writeProviderFormConfig(getProviderConfig(settings, providerId));
     saveSettings();
+    updateProviderActions();
     showToast('设置已保存');
   });
 
@@ -313,6 +455,13 @@ function bindEvents() {
   // 从 API 获取模型列表并在对话框中展示
   document.getElementById('fetchModelsBtn').addEventListener('click', fetchModelList);
   document.getElementById('modelSearch').addEventListener('input', (e) => renderModelList(e.target.value));
+
+  // 添加、编辑和删除自定义提供商
+  document.getElementById('addProviderBtn').addEventListener('click', openAddProviderModal);
+  document.getElementById('editProviderBtn').addEventListener('click', openEditProviderModal);
+  document.getElementById('deleteProviderBtn').addEventListener('click', openDeleteProviderModal);
+  document.getElementById('saveProviderFormatBtn').addEventListener('click', saveProviderFormat);
+  document.getElementById('confirmDeleteProviderBtn').addEventListener('click', confirmDeleteProvider);
 
   // 重置所有设置
   resetBtn.addEventListener('click', () => resetModal.show());

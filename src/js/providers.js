@@ -5,16 +5,19 @@ export const PROVIDER_FORMATS = {
   openai: {
     label: 'OpenAI (Chat Completions API)',
     customName: '自定义 OpenAI',
+    endpointSuffix: '/chat/completions',
     defaultPath: '/chat/completions'
   },
   'openai-responses': {
     label: 'OpenAI (Responses API)',
     customName: '自定义 OpenAI Responses',
+    endpointSuffix: '/responses',
     defaultPath: '/responses'
   },
   claude: {
     label: 'Anthropic Claude',
     customName: '自定义 Anthropic',
+    endpointSuffix: '/messages',
     defaultPath: '/v1/messages'
   }
 };
@@ -134,4 +137,56 @@ export function getProviderConfig(settings, providerId = settings.provider) {
 
 export function getActiveProviderConfig(settings) {
   return getProviderConfig(settings, getActiveProvider(settings).id);
+}
+
+function createCustomProviderId() {
+  const unique = globalThis.crypto?.randomUUID?.()
+    || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  return `custom-${unique}`;
+}
+
+export function getUniqueCustomProviderName(format, customProviders = [], excludeId = '') {
+  const base = getProviderFormat(format)?.customName || '自定义提供商';
+  const names = new Set(
+    customProviders
+      .filter((provider) => provider.id !== excludeId)
+      .map((provider) => provider.name)
+  );
+  if (!names.has(base)) return base;
+
+  let index = 2;
+  while (names.has(`${base} ${index}`)) index++;
+  return `${base} ${index}`;
+}
+
+export function createCustomProvider(format, customProviders = []) {
+  if (!getProviderFormat(format)) throw new Error('不支持的 API 格式');
+
+  let id = createCustomProviderId();
+  while (getProviderById(id, customProviders)) id = createCustomProviderId();
+
+  return {
+    id,
+    name: getUniqueCustomProviderName(format, customProviders),
+    format
+  };
+}
+
+export function normalizeCustomProviders(raw) {
+  if (!Array.isArray(raw)) return [];
+
+  const seenIds = new Set(BUILTIN_PROVIDERS.map((provider) => provider.id));
+  const normalized = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const id = typeof item.id === 'string' ? item.id.trim() : '';
+    if (!id || seenIds.has(id) || !getProviderFormat(item.format)) continue;
+    seenIds.add(id);
+
+    const name = typeof item.name === 'string' && item.name.trim()
+      ? item.name.trim()
+      : (getProviderFormat(item.format)?.customName || '自定义提供商');
+    normalized.push({ id, name, format: item.format });
+  }
+  return normalized;
 }

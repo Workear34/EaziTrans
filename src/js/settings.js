@@ -2,7 +2,8 @@ import {
   DEFAULT_PROVIDER_ID,
   getActiveProvider,
   getProviderById,
-  getProviderDefaultConfig
+  getProviderDefaultConfig,
+  normalizeCustomProviders
 } from './providers.js';
 
 // 语言按使用人数排序（Ethnologue 2026 总使用人数）：简体、繁体、英语固定在前三位，其余降序
@@ -123,7 +124,7 @@ export function loadSettings() {
       settings.providerConfigs = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
     } else if (key === 'customProviders') {
       const parsed = parseJsonSetting(value, []);
-      settings.customProviders = Array.isArray(parsed) ? parsed : [];
+      settings.customProviders = normalizeCustomProviders(parsed);
     } else if (key === 'provider') {
       settings.provider = value;
     } else if (key === 'theme') {
