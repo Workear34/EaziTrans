@@ -268,6 +268,10 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
+                    <label class="form-label" for="providerNameInput">提供商名称</label>
+                    <input class="form-control" type="text" id="providerNameInput" maxlength="60"
+                        placeholder="留空则自动命名" autocomplete="off">
+                    <div class="form-text mb-3">显示在提供商列表中的名称，可随时修改。</div>
                     <label class="form-label" for="providerFormatSelect">API 格式</label>
                     <select class="form-select" id="providerFormatSelect">
                         <option value="openai">OpenAI (Chat Completions API)</option>

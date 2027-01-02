@@ -13,7 +13,8 @@ import {
   getActiveProvider,
   getProviderById,
   getProviderConfig,
-  getUniqueCustomProviderName
+  getUniqueCustomProviderName,
+  isProviderNameTaken
 } from './providers.js';
 
 // 导入提供商适配器（触发注册）
@@ -271,6 +272,7 @@ function openAddProviderModal() {
   providerModalMode = 'add';
   editingProviderId = '';
   document.getElementById('providerFormatModalLabel').textContent = '添加提供商';
+  document.getElementById('providerNameInput').value = '';
   document.getElementById('providerFormatSelect').value = 'openai';
   document.getElementById('saveProviderFormatBtn').textContent = '添加';
   providerFormatModal.show();
@@ -284,6 +286,7 @@ function openEditProviderModal() {
   providerModalMode = 'edit';
   editingProviderId = provider.id;
   document.getElementById('providerFormatModalLabel').textContent = '编辑提供商';
+  document.getElementById('providerNameInput').value = provider.name;
   document.getElementById('providerFormatSelect').value = provider.format;
   document.getElementById('saveProviderFormatBtn').textContent = '保存';
   providerFormatModal.show();
@@ -307,7 +310,11 @@ function saveProviderFormat() {
 
   if (providerModalMode === 'add') {
     saveCurrentProviderForm();
-    const provider = createCustomProvider(format, settings.customProviders);
+    const name = document.getElementById('providerNameInput').value.trim();
+    if (name && isProviderNameTaken(name, settings.customProviders)) {
+      return showToast('提供商名称已存在');
+    }
+    const provider = createCustomProvider(format, settings.customProviders, name);
     settings.customProviders.push(provider);
     settings.providerConfigs[provider.id] = {
       baseUrl: '',
@@ -332,11 +339,16 @@ function saveProviderFormat() {
   }
 
   saveCurrentProviderForm();
+  const name = document.getElementById('providerNameInput').value.trim()
+    || getUniqueCustomProviderName(format, settings.customProviders, provider.id);
+  if (isProviderNameTaken(name, settings.customProviders, provider.id)) {
+    return showToast('提供商名称已存在');
+  }
+  provider.name = name;
   if (provider.format !== format) {
     const oldFormat = provider.format;
     const current = getProviderConfig(settings, provider.id);
     provider.format = format;
-    provider.name = getUniqueCustomProviderName(format, settings.customProviders, provider.id);
     settings.providerConfigs[provider.id] = {
       ...current,
       path: nextEndpointPath(current.path, oldFormat, format)

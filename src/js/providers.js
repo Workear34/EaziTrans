@@ -159,15 +159,29 @@ export function getUniqueCustomProviderName(format, customProviders = [], exclud
   return `${base} ${index}`;
 }
 
-export function createCustomProvider(format, customProviders = []) {
+export function isProviderNameTaken(name, customProviders = [], excludeId = '') {
+  const normalized = String(name || '').trim().toLowerCase();
+  if (!normalized) return false;
+  if (BUILTIN_PROVIDERS.some((provider) => provider.name.trim().toLowerCase() === normalized)) return true;
+  return customProviders.some(
+    (provider) => provider.id !== excludeId && provider.name.trim().toLowerCase() === normalized
+  );
+}
+
+export function createCustomProvider(format, customProviders = [], name = '') {
   if (!getProviderFormat(format)) throw new Error('不支持的 API 格式');
+
+  const customName = typeof name === 'string' ? name.trim() : '';
+  if (customName && isProviderNameTaken(customName, customProviders)) {
+    throw new Error('提供商名称已存在');
+  }
 
   let id = createCustomProviderId();
   while (getProviderById(id, customProviders)) id = createCustomProviderId();
 
   return {
     id,
-    name: getUniqueCustomProviderName(format, customProviders),
+    name: customName || getUniqueCustomProviderName(format, customProviders),
     format
   };
 }
